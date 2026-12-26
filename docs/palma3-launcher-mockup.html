@@ -1,0 +1,1913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Palma 3 Slate Launcher v2 — Interactive Prototype</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+    color: var(--foreground, #111);
+    line-height: 1.4;
+  }
+
+  .explorer {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-width: 728px;
+  }
+
+  /* Controls bar */
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    align-items: center;
+    padding: 10px 12px;
+    background: var(--card, #f4f4f5);
+    border: 1px solid var(--border, #d4d4d8);
+    border-radius: var(--radius, 10px);
+  }
+  .control-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .control-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted-foreground, #666);
+  }
+  .seg {
+    display: inline-flex;
+    background: var(--secondary, #e4e4e7);
+    border-radius: calc(var(--radius, 8px) - 2px);
+    padding: 2px;
+    gap: 2px;
+  }
+  .seg button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--foreground, #111);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 4px 8px;
+    border-radius: calc(var(--radius, 8px) - 4px);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .seg button[aria-pressed="true"] {
+    background: var(--primary, #111);
+    color: var(--primary-foreground, #fff);
+  }
+  .seg button:focus-visible, .mini-btn:focus-visible {
+    outline: 2px solid var(--ring, #3b82f6);
+    outline-offset: 1px;
+  }
+  .mini-btn {
+    appearance: none;
+    border: 1px solid var(--border, #d4d4d8);
+    background: var(--background, #fff);
+    color: var(--foreground, #111);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 4px 8px;
+    border-radius: calc(var(--radius, 8px) - 2px);
+    cursor: pointer;
+  }
+  .mini-btn:hover { background: var(--secondary, #e4e4e7); }
+
+  /* Two-column stage */
+  .stage {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 620px) {
+    .stage {
+      grid-template-columns: 1fr;
+      justify-items: center;
+    }
+  }
+
+  /* Palma 3 Hardware Shell (300 x 600 px = exact 1:2 ratio of 824 x 1648) */
+  .device-wrap {
+    position: relative;
+    padding: 0 10px;
+  }
+  .palma-frame {
+    position: relative;
+    width: 320px;
+    padding: 18px 10px 20px 10px;
+    border-radius: 26px;
+    background: #232426;
+    border: 2px solid #3a3c40;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+    user-select: none;
+  }
+  .palma-speaker {
+    width: 44px;
+    height: 3px;
+    border-radius: 2px;
+    background: #3f4146;
+    margin: 0 auto 10px auto;
+  }
+  .palma-chin {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-top: 9px;
+    font-size: 9px;
+    letter-spacing: 0.22em;
+    color: #6b6e75;
+    font-weight: 600;
+  }
+
+  /* Physical hardware buttons */
+  .hw-btn {
+    position: absolute;
+    border: 0;
+    cursor: pointer;
+    background: #46484d;
+    padding: 0;
+  }
+  .hw-btn:hover { background: #6b6e75; }
+  .hw-btn:active { background: #8c9099; }
+  .hw-btn.fn {
+    left: -6px;
+    top: 175px;
+    width: 6px;
+    height: 44px;
+    border-radius: 3px 0 0 3px;
+  }
+  .hw-btn.vol-up {
+    right: -6px;
+    top: 145px;
+    width: 6px;
+    height: 46px;
+    border-radius: 0 3px 3px 0;
+  }
+  .hw-btn.vol-down {
+    right: -6px;
+    top: 202px;
+    width: 6px;
+    height: 46px;
+    border-radius: 0 3px 3px 0;
+  }
+
+  /* Simulated 6.13" Monochrome E Ink Carta Screen — strict 1-bit fast surfaces */
+  .eink-screen {
+    position: relative;
+    width: 300px;
+    height: 600px;
+    background: #f6f5f0;
+    color: #080808;
+    border-radius: 10px;
+    border: 1px solid #111;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    font-feature-settings: "tnum" 1;
+    --ink: #080808;
+    --ink-muted: #4a4a48;
+    --paper: #f6f5f0;
+    --rule: #080808;
+    --rule-soft: #b5b3aa;
+  }
+  .eink-screen.flashing { filter: invert(1); }
+
+  /* Status bar */
+  .status-bar {
+    height: 24px;
+    padding: 0 11px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    font-weight: 600;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--rule-soft);
+  }
+  .status-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .bat-icon {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .bat-box {
+    width: 17px;
+    height: 9px;
+    border: 1.5px solid var(--ink);
+    padding: 1px;
+    display: flex;
+    align-items: stretch;
+  }
+  .bat-fill {
+    width: 82%;
+    background: var(--ink);
+  }
+
+  /* Screen layout: Full-width Widget Deck on top, Thumb Zone + Rail below */
+  .screen-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+  .lower-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    position: relative;
+    overflow: hidden;
+  }
+  .lower-body.left-handed {
+    flex-direction: row-reverse;
+  }
+  .main-pane {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* =========================================================
+     INDIVIDUAL 28-SLOT RAIL (★, A–Z, #) — Strictly Below Widget
+     ========================================================= */
+  .az-rail-col {
+    width: 30px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    border-left: 1.5px solid var(--ink);
+    background: var(--paper);
+  }
+  .lower-body.left-handed .az-rail-col {
+    border-left: 0;
+    border-right: 1.5px solid var(--ink);
+  }
+  .az-rail {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    touch-action: none;
+    position: relative;
+    background: var(--paper);
+  }
+  .az-cell {
+    flex: 1;
+    min-height: 0;
+    border: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 8.5px;
+    font-weight: 700;
+    line-height: 1;
+    padding: 0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .az-rail.installed-only .az-cell {
+    font-size: 9.5px;
+  }
+  .az-cell.empty {
+    color: var(--ink-muted);
+    font-weight: 400;
+    font-size: 7.5px;
+    opacity: 0.5;
+  }
+  .az-cell.home-star {
+    border-bottom: 1px solid var(--ink);
+    font-size: 9.5px;
+  }
+  .az-cell.active {
+    background: var(--ink);
+    color: var(--paper);
+    opacity: 1;
+  }
+  .az-cell.scrub-target:not(.active) {
+    background: var(--ink);
+    color: var(--paper);
+    opacity: 1;
+  }
+
+  /* =========================================================
+     FIXED-POSITION E-INK LOUPE (pinned at top of lower-body)
+     ========================================================= */
+  .fixed-loupe {
+    position: absolute;
+    left: 12px;
+    right: 40px;
+    top: 10px;
+    background: var(--ink);
+    color: var(--paper);
+    border: 2px solid var(--paper);
+    outline: 1.5px solid var(--ink);
+    border-radius: 6px;
+    padding: 9px 12px;
+    display: none;
+    flex-direction: column;
+    gap: 5px;
+    z-index: 30;
+    pointer-events: none;
+  }
+  .lower-body.left-handed .fixed-loupe {
+    left: 40px;
+    right: 12px;
+  }
+  .fixed-loupe.show { display: flex; }
+  .loupe-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .loupe-char {
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .loupe-hint {
+    font-size: 10.5px;
+    opacity: 0.85;
+  }
+  .loupe-preview {
+    font-size: 11.5px;
+    line-height: 1.3;
+    border-top: 1px solid rgba(246, 245, 240, 0.35);
+    padding-top: 5px;
+    display: none;
+  }
+  .loupe-preview.show { display: block; }
+
+  /* =========================================================
+     TOP WIDGET DECK (~190px = full width above rail & pins)
+     ========================================================= */
+  .widget-deck {
+    height: 190px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    border-bottom: 2px solid var(--ink);
+    background: var(--paper);
+    touch-action: pan-y;
+  }
+  .widget-stage {
+    flex: 1;
+    min-height: 0;
+    padding: 11px 13px 8px 13px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  /* Widget switcher footer strip — pure white/black rules */
+  .widget-switcher {
+    height: 27px;
+    flex-shrink: 0;
+    border-top: 1.5px solid var(--ink);
+    display: flex;
+    align-items: stretch;
+    background: var(--paper);
+  }
+  .w-tab {
+    flex: 1;
+    border: 0;
+    border-right: 1px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0 2px;
+    white-space: nowrap;
+  }
+  .w-tab:last-child { border-right: 0; }
+  .w-tab.active {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .w-pager {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+  }
+  .w-arrow {
+    border: 1.5px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    width: 24px;
+    height: 19px;
+    border-radius: 3px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+  .w-arrow:active {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  /* Widget 1: Today (Real data, absolute times, weather freshness) */
+  .w-today-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .w-clock {
+    font-size: 40px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 0.92;
+  }
+  .w-date {
+    font-size: 12.5px;
+    font-weight: 600;
+    margin-top: 4px;
+  }
+  .w-weather {
+    text-align: right;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+  }
+  .w-temp-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .w-cond {
+    font-size: 10px;
+    color: var(--ink-muted);
+  }
+  .w-events {
+    border-top: 1px solid var(--rule-soft);
+    padding-top: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .w-event-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 11.5px;
+  }
+  .w-event-time {
+    font-weight: 700;
+    width: 54px;
+    flex-shrink: 0;
+  }
+  .w-event-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+  }
+
+  /* Widget 2: Continue Reading (Real API only) */
+  .w-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    display: flex;
+    justify-content: space-between;
+  }
+  .w-read-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .w-read-app {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+  .w-read-sub {
+    font-size: 11px;
+    color: var(--ink-muted);
+    margin-top: 2px;
+  }
+  .w-read-alts {
+    display: flex;
+    gap: 6px;
+    border-top: 1px solid var(--rule-soft);
+    padding-top: 8px;
+  }
+  .w-btn {
+    border: 1.5px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .w-btn.solid, .w-btn:active {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  /* Widget 3: Audio (MediaSession) */
+  .w-audio-title {
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .w-audio-sub {
+    font-size: 11px;
+    color: var(--ink-muted);
+    margin-top: 2px;
+  }
+  .w-audio-controls {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr 1fr;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  /* Widget 4: Agenda */
+  .w-agenda-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 3px;
+  }
+  .w-agenda-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11.5px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--rule-soft);
+  }
+  .w-agenda-item:last-child { border-bottom: 0; padding-bottom: 0; }
+  .w-check-btn {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 11.5px;
+    padding: 0;
+    cursor: pointer;
+    text-align: left;
+  }
+  .w-box {
+    width: 13px;
+    height: 13px;
+    border: 1.5px solid var(--ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .w-check-btn.done {
+    color: var(--ink-muted);
+    text-decoration: line-through;
+  }
+
+  /* =========================================================
+     BOTTOM THUMB ZONE (Bottom-aligned Pins & Letter Results)
+     ========================================================= */
+  .thumb-zone {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .pinned-list {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 4px 8px 6px 8px;
+    gap: 2px;
+  }
+
+  /* Pinned row with dedicated ~44px divided Cover target */
+  .pin-row {
+    display: flex;
+    align-items: stretch;
+    border: 1.5px solid transparent;
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  .pin-row.focused {
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+  }
+  .pin-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 9px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    cursor: pointer;
+    text-align: left;
+  }
+  .pin-main:active {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .pin-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    min-width: 0;
+  }
+  .pin-meta {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+  .pin-row.focused .pin-meta, .pin-main:active .pin-meta {
+    color: var(--paper);
+  }
+  .pin-row.focused svg, .pin-main:active svg {
+    stroke: var(--paper);
+  }
+
+  /* Divided ~48dp-equivalent Cover button */
+  .cover-zone {
+    width: 44px;
+    flex-shrink: 0;
+    border: 0;
+    border-left: 1px solid var(--rule-soft);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    padding: 0;
+  }
+  .pin-row.focused .cover-zone {
+    border-left-color: rgba(246, 245, 240, 0.35);
+  }
+  .cover-zone:active {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  /* Filtered A–Z Panel — bottom-aligned results + neighbor ‹ R | T › */
+  .letter-panel {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+  .letter-header {
+    padding: 7px 10px;
+    border-top: 1.5px solid var(--ink);
+    border-bottom: 1.5px solid var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--paper);
+    flex-shrink: 0;
+    gap: 6px;
+  }
+  .letter-panel.full-height .letter-header {
+    border-top: 0;
+  }
+  .letter-title {
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .letter-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 21px;
+    height: 21px;
+    background: var(--ink);
+    color: var(--paper);
+    border-radius: 3px;
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  .neighbor-nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .nbr-btn {
+    border: 1.5px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 3px 6px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .nbr-btn:active {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .letter-apps {
+    display: flex;
+    flex-direction: column;
+    padding: 2px 0 4px 0;
+  }
+  .letter-app-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--rule-soft);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    width: 100%;
+  }
+  .letter-app-row:last-child { border-bottom: 0; }
+  .letter-app-row.focused, .letter-app-row:active {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .letter-app-row .cat {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--ink-muted);
+  }
+  .letter-app-row.focused .cat, .letter-app-row:active .cat {
+    color: var(--paper);
+  }
+
+  /* Bottom dock: Search | Recent | Quick Note (no redundant Home) */
+  .eink-dock {
+    height: 40px;
+    flex-shrink: 0;
+    border-top: 1.5px solid var(--ink);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    background: var(--paper);
+  }
+  .dock-btn {
+    border: 0;
+    border-right: 1px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+  }
+  .dock-btn:last-child { border-right: 0; }
+  .dock-btn.active, .dock-btn:active {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  /* Overlays inside Palma (Cover, Search, Recent, Quick Note) */
+  .eink-modal {
+    position: absolute;
+    inset: 24px 0 40px 0;
+    background: var(--paper);
+    display: flex;
+    flex-direction: column;
+    z-index: 20;
+    border-top: 1.5px solid var(--ink);
+  }
+  .modal-header {
+    padding: 8px 12px;
+    border-bottom: 1.5px solid var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+  .search-input {
+    margin: 10px 12px 6px 12px;
+    padding: 8px 10px;
+    border: 1.5px solid var(--ink);
+    border-radius: 4px;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13px;
+  }
+  .note-canvas {
+    flex: 1;
+    width: 100%;
+    background: var(--paper);
+    cursor: crosshair;
+    touch-action: none;
+    display: block;
+  }
+  .note-tools {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 10px;
+    border-top: 1px solid var(--rule-soft);
+    font-size: 11px;
+  }
+
+  /* Launch / Volume toast */
+  .eink-toast {
+    position: absolute;
+    left: 10px;
+    right: 36px;
+    bottom: 48px;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 7px 11px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    font-weight: 600;
+    display: none;
+    z-index: 25;
+  }
+  .eink-toast.show { display: block; }
+
+  /* Right-hand Inspector */
+  .inspector {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    min-width: 0;
+  }
+  .info-box {
+    padding: 13px 15px;
+    background: var(--card, #f4f4f5);
+    border: 1px solid var(--border, #d4d4d8);
+    border-radius: var(--radius, 10px);
+  }
+  .info-box h3 {
+    margin: 0 0 5px 0;
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+  .info-box p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted-foreground, #555);
+  }
+  .info-list {
+    margin: 7px 0 0 0;
+    padding-left: 16px;
+    font-size: 12px;
+    color: var(--foreground, #111);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .hw-panel {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .hw-pill {
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border, #d4d4d8);
+    background: var(--background, #fff);
+    color: var(--foreground, #111);
+    cursor: pointer;
+    font-family: inherit;
+    font-weight: 500;
+  }
+  .hw-pill:hover { background: var(--secondary, #e4e4e7); }
+  .spec-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+    margin-top: 8px;
+  }
+  .spec-table td {
+    padding: 3.5px 0;
+    border-bottom: 1px solid var(--border, #e4e4e7);
+  }
+  .spec-table tr:last-child td { border-bottom: 0; }
+  .spec-table td:first-child { color: var(--muted-foreground, #666); }
+  .spec-table td:last-child { font-weight: 600; text-align: right; }
+</style>
+</head>
+<body>
+<div class="explorer">
+  <!-- Focused Slate v2 Configuration Controls -->
+  <div class="controls" role="region" aria-label="Slate v2 options">
+    <div class="control-group">
+      <span class="control-label">Rail</span>
+      <div class="seg" role="group">
+        <button type="button" data-rail="full" aria-pressed="true">All 28 (★ A–Z #)</button>
+        <button type="button" data-rail="installed" aria-pressed="false">Installed only</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <span class="control-label">Deck</span>
+      <div class="seg" role="group">
+        <button type="button" data-switcher="tabs" aria-pressed="true">Tabs</button>
+        <button type="button" data-switcher="pager" aria-pressed="false">Pager</button>
+      </div>
+    </div>
+
+    <div class="control-group" style="margin-left:auto">
+      <button type="button" id="handToggle" class="mini-btn">Right-handed</button>
+    </div>
+  </div>
+
+  <!-- Stage: Palma 3 Simulator + Folded-In Review Verification -->
+  <div class="stage">
+    <div class="device-wrap">
+      <div class="palma-frame">
+        <button class="hw-btn fn" id="hwFn" title="Left Function Key: Quick Note (or GC16 Refresh)" aria-label="Left Function Key"></button>
+        <button class="hw-btn vol-up" id="hwVolUp" title="Short: Up / Long: Home" aria-label="Volume Up"></button>
+        <button class="hw-btn vol-down" id="hwVolDown" title="Short: Down / Long: Launch" aria-label="Volume Down"></button>
+
+        <div class="palma-speaker" aria-hidden="true"></div>
+
+        <div class="eink-screen" id="einkScreen">
+          <div class="status-bar">
+            <span id="statusClock"></span>
+            <div class="status-right">
+              <span>Wi-Fi</span>
+              <span class="bat-icon">
+                <span>84%</span>
+                <span class="bat-box"><span class="bat-fill"></span></span>
+              </span>
+            </div>
+          </div>
+
+          <div class="screen-body" id="screenBody">
+            <div id="widgetSlot"></div>
+            <div class="lower-body" id="lowerBody">
+              <div class="main-pane" id="mainPane"></div>
+              <div class="az-rail-col">
+                <nav class="az-rail" id="azRail" aria-label="A to Z thumb rail"></nav>
+              </div>
+              <!-- Fixed-position loupe: pinned inside lower-body, never slides vertically -->
+              <div class="fixed-loupe" id="fixedLoupe" aria-hidden="true">
+                <div class="loupe-top">
+                  <span class="loupe-char" id="loupeChar">K</span>
+                  <span class="loupe-hint" id="loupeHint">Slide to adjust · release</span>
+                </div>
+                <div class="loupe-preview" id="loupePreview"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="eink-dock">
+            <button type="button" class="dock-btn" id="dockSearch">Search</button>
+            <button type="button" class="dock-btn" id="dockRecent">Recent</button>
+            <button type="button" class="dock-btn" id="dockNote">Quick Note</button>
+          </div>
+
+          <div class="eink-toast" id="einkToast" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="palma-chin">BOOX</div>
+      </div>
+    </div>
+
+    <!-- Right-side interactive guide -->
+    <div class="inspector">
+      <div class="info-box">
+        <h3>Thumb-Zone Rail &amp; Full-Width Deck</h3>
+        <ul class="info-list">
+          <li><strong>Rail strictly below widget:</strong> Top widgets get full width and every letter (<code>★</code> to <code>#</code>) sits inside natural one-handed thumb reach.</li>
+          <li><strong>Expanded hitboxes:</strong> Empty letters like <code>Q</code> or <code>J</code> resolve to their nearest populated neighbor; switch to <em>Installed only</em> for taller slots.</li>
+          <li><strong>Fixed loupe + 1:1 scrub:</strong> Press anywhere on the rail for a stationary loupe (zero ghost trail) with 150ms app preview and <code>‹ Prev | Next ›</code> recovery.</li>
+        </ul>
+      </div>
+
+      <div class="info-box">
+        <h3>Hardware Keys &amp; Audio Safety</h3>
+        <p>No focus bar appears on Home until you press a key. Play audio to verify Volume keys release back to system volume.</p>
+        <div class="hw-panel">
+          <button type="button" class="hw-pill" id="btnVolUp">Vol + (Focus Up)</button>
+          <button type="button" class="hw-pill" id="btnVolDown">Vol − (Focus Down)</button>
+          <button type="button" class="hw-pill" id="btnVolLaunch">Long Vol − (Launch)</button>
+          <button type="button" class="hw-pill" id="btnVolHome">Long Vol + (Home)</button>
+          <button type="button" class="hw-pill" id="btnRefresh">GC16 Refresh</button>
+        </div>
+      </div>
+
+      <div class="info-box">
+        <h3>Real-API Widgets &amp; Covers</h3>
+        <ul class="info-list">
+          <li><strong>Today:</strong> Hides duplicate status clock, shows absolute event times and offline weather timestamp (<code>as of 2:30</code>).</li>
+          <li><strong>Reading:</strong> Honest "Continue Reading" card (no unavailable Kindle % APIs).</li>
+          <li><strong>48dp Covers:</strong> Tap the divided <code>| ◢</code> zone (or long-press row) on Kindle, Obsidian, or Pocket Casts.</li>
+        </ul>
+        <table class="spec-table">
+          <tr><td>Rail slots</td><td>28 fixed (★, A–Z, #) · pure 1-bit</td></tr>
+          <tr><td>EPD hosts</td><td>4 separate Android View regions</td></tr>
+          <tr><td>System volume</td><td id="volReadout">65% (keys free when playing)</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const APPS = [
+    { name: "1Password", cat: "Utility", key: "#" },
+    { name: "Audible", cat: "Audio", key: "A" },
+    { name: "Boox Notes", cat: "Notes", key: "B" },
+    { name: "BOOX Settings", cat: "System", key: "B" },
+    { name: "Calculator", cat: "Utility", key: "C" },
+    { name: "Calendar", cat: "Daily", key: "C" },
+    { name: "Clock", cat: "Utility", key: "C" },
+    { name: "Dictionary", cat: "Reading", key: "D" },
+    { name: "EInkBro", cat: "Browser", key: "E" },
+    { name: "Files", cat: "Utility", key: "F" },
+    { name: "Google Drive", cat: "Utility", key: "G" },
+    { name: "Hoopla", cat: "Reading", key: "H" },
+    { name: "Instapaper", cat: "Reading", key: "I" },
+    { name: "Keep", cat: "Notes", key: "K" },
+    { name: "Kindle", cat: "Reading", key: "K" },
+    { name: "Kobo", cat: "Reading", key: "K" },
+    { name: "KOReader", cat: "Reading", key: "K" },
+    { name: "Libby", cat: "Reading", key: "L" },
+    { name: "Maps", cat: "Daily", key: "M" },
+    { name: "Messages", cat: "Daily", key: "M" },
+    { name: "Moon+ Reader", cat: "Reading", key: "M" },
+    { name: "New York Times", cat: "Reading", key: "N" },
+    { name: "Obsidian", cat: "Notes", key: "O" },
+    { name: "Pocket Casts", cat: "Audio", key: "P" },
+    { name: "Readwise", cat: "Reading", key: "R" },
+    { name: "Settings", cat: "System", key: "S" },
+    { name: "Signal", cat: "Daily", key: "S" },
+    { name: "Spotify", cat: "Audio", key: "S" },
+    { name: "Tasks", cat: "Daily", key: "T" },
+    { name: "Todoist", cat: "Daily", key: "T" },
+    { name: "Weather", cat: "Daily", key: "W" },
+    { name: "Wikipedia", cat: "Reading", key: "W" }
+  ];
+
+  // Realistic metadata only: blank unless backed by real Android API (NotificationListener / MediaSession)
+  const PINNED = [
+    { name: "Kindle", icon: "book", cover: "Reading" },
+    { name: "Obsidian", icon: "pen", cover: "Notes" },
+    { name: "Pocket Casts", icon: "audio", cover: "Audio", mediaApp: true },
+    { name: "Readwise", icon: "rss" },
+    { name: "EInkBro", icon: "globe" },
+    { name: "Signal", icon: "msg", unread: 1 }
+  ];
+
+  const COVERS = {
+    Reading: ["Kindle", "KOReader", "Libby", "Readwise", "Instapaper"],
+    Audio: ["Pocket Casts", "Audible", "Spotify"],
+    Notes: ["Obsidian", "Boox Notes", "Keep"]
+  };
+
+  const WIDGETS = [
+    { id: "today", label: "Today" },
+    { id: "reading", label: "Reading" },
+    { id: "audio", label: "Audio" },
+    { id: "agenda", label: "Agenda" }
+  ];
+
+  const ICONS = {
+    book: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+    pen: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    audio: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z"/><path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3Z"/></svg>',
+    rss: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1.2"/></svg>',
+    globe: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
+    msg: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    cloudSun: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2M4.93 4.93l1.41 1.41M20 12h2M19.07 4.93l-1.41 1.41"/><path d="M15.947 12.65a4 4 0 0 0-5.925-4.128"/><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"/></svg>'
+  };
+
+  const ALL_KEYS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "#"];
+  const POPULATED_KEYS = ALL_KEYS.filter(k => APPS.some(a => a.key === k));
+  const POPULATED_SET = new Set(POPULATED_KEYS);
+
+  // Resolve any slot (including empty letters) to nearest populated key
+  function resolvePopulatedKey(rawKey) {
+    if (rawKey === "HOME") return "HOME";
+    if (POPULATED_SET.has(rawKey)) return rawKey;
+    const idx = ALL_KEYS.indexOf(rawKey);
+    for (let dist = 1; dist < ALL_KEYS.length; dist++) {
+      if (idx - dist >= 0 && POPULATED_SET.has(ALL_KEYS[idx - dist])) return ALL_KEYS[idx - dist];
+      if (idx + dist < ALL_KEYS.length && POPULATED_SET.has(ALL_KEYS[idx + dist])) return ALL_KEYS[idx + dist];
+    }
+    return "HOME";
+  }
+
+  function neighborPopulated(key, delta) {
+    const idx = POPULATED_KEYS.indexOf(key);
+    if (idx === -1) return null;
+    const next = idx + delta;
+    if (next < 0 || next >= POPULATED_KEYS.length) return null;
+    return POPULATED_KEYS[next];
+  }
+
+  const state = {
+    railMode: "full",      // full | installed
+    switcherStyle: "tabs", // tabs | pager
+    leftHanded: false,
+    widgetIdx: 0,
+    activeKey: null,       // null = Home (★), or populated key in ALL_KEYS
+    focusIdx: -1,          // -1 = no focus highlight until a hardware key is pressed!
+    playing: false,
+    volume: 65,
+    lastReadingApp: "Kindle",
+    recentApps: ["Kindle", "Obsidian", "Pocket Casts"],
+    tasks: [
+      { id: 1, text: "Pack Palma cable", done: false },
+      { id: 2, text: "Return Libby loan", done: true }
+    ],
+    modal: null,           // null | { type: 'cover', name } | { type: 'note' } | { type: 'search', q } | { type: 'recent' }
+    toastTimer: null
+  };
+
+  const einkScreen = document.getElementById("einkScreen");
+  const statusClock = document.getElementById("statusClock");
+  const widgetSlot = document.getElementById("widgetSlot");
+  const lowerBody = document.getElementById("lowerBody");
+  const mainPane = document.getElementById("mainPane");
+  const azRail = document.getElementById("azRail");
+  const fixedLoupe = document.getElementById("fixedLoupe");
+  const loupeChar = document.getElementById("loupeChar");
+  const loupeHint = document.getElementById("loupeHint");
+  const loupePreview = document.getElementById("loupePreview");
+  const dockSearch = document.getElementById("dockSearch");
+  const dockRecent = document.getElementById("dockRecent");
+  const dockNote = document.getElementById("dockNote");
+  const einkToast = document.getElementById("einkToast");
+  const handToggle = document.getElementById("handToggle");
+  const volReadout = document.getElementById("volReadout");
+
+  function showToast(msg) {
+    einkToast.textContent = msg;
+    einkToast.classList.add("show");
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => einkToast.classList.remove("show"), 1700);
+  }
+
+  function triggerGC16Flash() {
+    einkScreen.classList.add("flashing");
+    setTimeout(() => einkScreen.classList.remove("flashing"), 130);
+  }
+
+  function appsForKey(key) {
+    return APPS.filter(a => a.key === key);
+  }
+
+  function launchApp(name) {
+    if (["Kindle", "KOReader", "Libby", "Kobo", "Readwise", "Instapaper"].includes(name)) {
+      state.lastReadingApp = name;
+    }
+    state.recentApps = [name, ...state.recentApps.filter(x => x !== name)].slice(0, 3);
+    // Mimic onStop() reset to ★ when leaving Home
+    state.activeKey = null;
+    state.focusIdx = -1;
+    state.modal = null;
+    showToast(`Opened ${name}`);
+    render();
+  }
+
+  function renderWidgetContent() {
+    const id = WIDGETS[state.widgetIdx].id;
+    if (id === "today") {
+      return `
+        <div class="w-today-top">
+          <div>
+            <div class="w-clock">3:25</div>
+            <div class="w-date">Saturday, Dec 26</div>
+          </div>
+          <div class="w-weather">
+            <div class="w-temp-row">${ICONS.cloudSun}<span>54°</span></div>
+            <div class="w-cond">Partly cloudy</div>
+            <div class="w-cond">as of 2:30</div>
+          </div>
+        </div>
+        <div class="w-events">
+          <div class="w-event-row">
+            <span class="w-event-time">3:00 PM</span>
+            <span class="w-event-title">Dentist · Oak St</span>
+          </div>
+          <div class="w-event-row">
+            <span class="w-event-time">5:30 PM</span>
+            <span class="w-event-title">Pick up groceries</span>
+          </div>
+        </div>
+      `;
+    }
+    if (id === "reading") {
+      const alts = ["Kindle", "KOReader", "Libby"].filter(x => x !== state.lastReadingApp);
+      return `
+        <div>
+          <div class="w-label"><span>Continue Reading</span><span>Last used</span></div>
+          <div class="w-read-main">
+            <div>
+              <div class="w-read-app">${state.lastReadingApp}</div>
+              <div class="w-read-sub">Tap to resume session</div>
+            </div>
+            <button type="button" class="w-btn solid" id="wResumeRead">Resume</button>
+          </div>
+        </div>
+        <div class="w-read-alts">
+          ${alts.map(a => `<button type="button" class="w-btn" data-read-alt="${a}">${a}</button>`).join("")}
+        </div>
+      `;
+    }
+    if (id === "audio") {
+      return `
+        <div>
+          <div class="w-label"><span>Pocket Casts</span><span>${state.playing ? "Playing" : "Paused"}</span></div>
+          <div class="w-audio-title">Hard Fork · Ep. 142</div>
+          <div class="w-audio-sub">MediaSession · Vol keys ${state.playing ? "control volume" : "navigate"}</div>
+        </div>
+        <div class="w-audio-controls">
+          <button type="button" class="w-btn" id="wSkipBack">−15s</button>
+          <button type="button" class="w-btn ${state.playing ? "solid" : ""}" id="wPlayPause">${state.playing ? "Pause" : "Play"}</button>
+          <button type="button" class="w-btn" id="wSkipFwd">+30s</button>
+        </div>
+      `;
+    }
+    // agenda
+    return `
+      <div>
+        <div class="w-label"><span>Agenda</span><span>Calendar + Tasks</span></div>
+        <div class="w-agenda-list">
+          <div class="w-agenda-item"><strong>3:00 PM · Dentist</strong><span style="color:var(--ink-muted)">Today</span></div>
+          <div class="w-agenda-item"><strong>10:00 AM · Coffee</strong><span style="color:var(--ink-muted)">Tomorrow</span></div>
+          ${state.tasks.map(t => `
+            <div class="w-agenda-item">
+              <button type="button" class="w-check-btn ${t.done ? "done" : ""}" data-task="${t.id}">
+                <span class="w-box">${t.done ? "✓" : ""}</span>
+                <span>${t.text}</span>
+              </button>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderWidgetDeckHTML() {
+    const switcherHTML = state.switcherStyle === "tabs"
+      ? WIDGETS.map((w, i) => {
+          const label = w.id === "audio" && state.playing ? `${w.label} •` : w.label;
+          return `<button type="button" class="w-tab ${i === state.widgetIdx ? "active" : ""}" data-widx="${i}">${label}</button>`;
+        }).join("")
+      : `
+          <div class="w-pager">
+            <button type="button" class="w-arrow" id="wPrev" aria-label="Previous widget">‹</button>
+            <span>${WIDGETS[state.widgetIdx].label}${WIDGETS[state.widgetIdx].id === "audio" && state.playing ? " •" : ""} · ${state.widgetIdx + 1}/${WIDGETS.length}</span>
+            <button type="button" class="w-arrow" id="wNext" aria-label="Next widget">›</button>
+          </div>
+        `;
+    return `
+      <section class="widget-deck" id="widgetDeck" aria-label="Widget deck">
+        <div class="widget-stage">${renderWidgetContent()}</div>
+        <div class="widget-switcher">${switcherHTML}</div>
+      </section>
+    `;
+  }
+
+  function bindWidgetEvents() {
+    const deck = document.getElementById("widgetDeck");
+    if (!deck) return;
+
+    deck.querySelectorAll(".w-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.widgetIdx = Number(btn.dataset.widx);
+        render();
+      });
+    });
+
+    const wPrev = document.getElementById("wPrev");
+    const wNext = document.getElementById("wNext");
+    if (wPrev) wPrev.addEventListener("click", () => {
+      state.widgetIdx = (state.widgetIdx - 1 + WIDGETS.length) % WIDGETS.length;
+      render();
+    });
+    if (wNext) wNext.addEventListener("click", () => {
+      state.widgetIdx = (state.widgetIdx + 1) % WIDGETS.length;
+      render();
+    });
+
+    // Horizontal flick across built-in widget deck (snaps on release)
+    let startX = null;
+    deck.addEventListener("pointerdown", e => {
+      if (e.target.closest("button")) return;
+      startX = e.clientX;
+    });
+    deck.addEventListener("pointerup", e => {
+      if (startX === null) return;
+      const dx = e.clientX - startX;
+      startX = null;
+      if (Math.abs(dx) > 30) {
+        state.widgetIdx = dx < 0
+          ? (state.widgetIdx + 1) % WIDGETS.length
+          : (state.widgetIdx - 1 + WIDGETS.length) % WIDGETS.length;
+        render();
+      }
+    });
+
+    const resumeBtn = document.getElementById("wResumeRead");
+    if (resumeBtn) resumeBtn.addEventListener("click", () => launchApp(state.lastReadingApp));
+    deck.querySelectorAll("[data-read-alt]").forEach(b => {
+      b.addEventListener("click", () => launchApp(b.dataset.readAlt));
+    });
+
+    const playBtn = document.getElementById("wPlayPause");
+    if (playBtn) playBtn.addEventListener("click", () => {
+      state.playing = !state.playing;
+      if (state.playing) state.focusIdx = -1;
+      render();
+    });
+    const skipBack = document.getElementById("wSkipBack");
+    if (skipBack) skipBack.addEventListener("click", () => showToast("Rewound 15s"));
+    const skipFwd = document.getElementById("wSkipFwd");
+    if (skipFwd) skipFwd.addEventListener("click", () => showToast("Skipped ahead 30s"));
+
+    deck.querySelectorAll("[data-task]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = Number(btn.dataset.task);
+        const item = state.tasks.find(t => t.id === id);
+        if (item) { item.done = !item.done; render(); }
+      });
+    });
+  }
+
+  function renderMainPane() {
+    // Full-width widget deck stays cleanly above the lower thumb zone + rail
+    widgetSlot.innerHTML = renderWidgetDeckHTML();
+    bindWidgetEvents();
+
+    // Avoid duplicate clock: hide status-bar clock when Today widget is showing
+    const todayVisible = WIDGETS[state.widgetIdx].id === "today" && !state.modal;
+    statusClock.textContent = todayVisible ? "" : "3:25";
+
+    if (state.activeKey === null) {
+      mainPane.innerHTML = `
+        <div class="thumb-zone">
+          <div class="pinned-list">
+            ${PINNED.map((it, idx) => {
+              const meta = it.unread ? `${it.unread} unread` : (it.mediaApp && state.playing ? "Playing" : "");
+              return `
+                <div class="pin-row ${state.focusIdx === idx ? "focused" : ""}" data-idx="${idx}">
+                  <button type="button" class="pin-main" data-app="${it.name}" data-cover="${it.cover || ""}">
+                    <span class="pin-left">${ICONS[it.icon]}<span>${it.name}</span></span>
+                    ${meta ? `<span class="pin-meta">${meta}</span>` : ""}
+                  </button>
+                  ${it.cover ? `<button type="button" class="cover-zone" data-cover="${it.cover}" title="Open ${it.cover} Cover folder" aria-label="Open ${it.cover} Cover">◢</button>` : ""}
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+
+      mainPane.querySelectorAll(".pin-main").forEach(btn => {
+        let lpTimer = null;
+        let longPressed = false;
+        btn.addEventListener("pointerdown", () => {
+          longPressed = false;
+          if (btn.dataset.cover) {
+            lpTimer = setTimeout(() => {
+              longPressed = true;
+              state.modal = { type: "cover", name: btn.dataset.cover };
+              render();
+            }, 420);
+          }
+        });
+        btn.addEventListener("pointerup", () => clearTimeout(lpTimer));
+        btn.addEventListener("pointerleave", () => clearTimeout(lpTimer));
+        btn.addEventListener("click", () => {
+          if (longPressed) return;
+          launchApp(btn.dataset.app);
+        });
+      });
+
+      mainPane.querySelectorAll(".cover-zone").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.modal = { type: "cover", name: btn.dataset.cover };
+          render();
+        });
+      });
+    } else {
+      const matches = appsForKey(state.activeKey);
+      const prevKey = neighborPopulated(state.activeKey, -1);
+      const nextKey = neighborPopulated(state.activeKey, 1);
+
+      mainPane.innerHTML = `
+        <div class="thumb-zone">
+          <div class="letter-panel">
+            <div class="letter-header">
+              <span class="letter-title">
+                <span class="letter-badge">${state.activeKey}</span>
+                <span>${matches.length} ${matches.length === 1 ? "app" : "apps"}</span>
+              </span>
+              <div class="neighbor-nav">
+                ${prevKey ? `<button type="button" class="nbr-btn" data-jump="${prevKey}">‹ ${prevKey}</button>` : ""}
+                ${nextKey ? `<button type="button" class="nbr-btn" data-jump="${nextKey}">${nextKey} ›</button>` : ""}
+              </div>
+            </div>
+            <div class="letter-apps">
+              ${matches.map((a, idx) => `
+                <button type="button" class="letter-app-row ${state.focusIdx === idx ? "focused" : ""}" data-app="${a.name}">
+                  <span>${a.name}</span>
+                  <span class="cat">${a.cat}</span>
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        </div>
+      `;
+
+      mainPane.querySelectorAll(".nbr-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.activeKey = btn.dataset.jump;
+          state.focusIdx = -1;
+          render();
+        });
+      });
+      mainPane.querySelectorAll(".letter-app-row").forEach(btn => {
+        btn.addEventListener("click", () => launchApp(btn.dataset.app));
+      });
+    }
+  }
+
+  function getVisibleRailKeys() {
+    return state.railMode === "installed" ? POPULATED_KEYS : ALL_KEYS;
+  }
+
+  function renderRail() {
+    azRail.classList.toggle("installed-only", state.railMode === "installed");
+    const keys = getVisibleRailKeys();
+    const cells = [
+      `<button type="button" class="az-cell home-star ${state.activeKey === null ? "active" : ""}" data-key="HOME" aria-label="Home">★</button>`,
+      ...keys.map(k => {
+        const isEmpty = !POPULATED_SET.has(k);
+        const isActive = state.activeKey === k;
+        return `<button type="button" class="az-cell ${isEmpty ? "empty" : ""} ${isActive ? "active" : ""}" data-key="${k}">${k}</button>`;
+      })
+    ];
+    azRail.innerHTML = cells.join("");
+  }
+
+  // =========================================================
+  // RAIL: Finger-down fixed loupe + expanded neighbor hitboxes
+  //       + direct 1:1 scrub (entire rail is in thumb zone)
+  //       + 150ms dwell preview
+  // =========================================================
+  let scrubbing = false;
+  let resolvedKey = "HOME";
+  let dwellTimer = null;
+
+  function railSlots() {
+    return ["HOME", ...getVisibleRailKeys()];
+  }
+
+  function indexAtY(clientY) {
+    const rect = azRail.getBoundingClientRect();
+    const slots = railSlots();
+    const rel = Math.max(0, Math.min(rect.height - 1, clientY - rect.top));
+    return Math.min(slots.length - 1, Math.floor((rel / rect.height) * slots.length));
+  }
+
+  function showFixedLoupe(targetKey, rawKey) {
+    const changed = targetKey !== resolvedKey;
+    resolvedKey = targetKey;
+
+    azRail.querySelectorAll(".scrub-target").forEach(el => el.classList.remove("scrub-target"));
+    const matchBtn = azRail.querySelector(`.az-cell[data-key="${targetKey}"]`);
+    if (matchBtn) matchBtn.classList.add("scrub-target");
+
+    loupeChar.textContent = targetKey === "HOME" ? "★ Home" : targetKey;
+    if (rawKey && rawKey !== targetKey && targetKey !== "HOME") {
+      loupeHint.textContent = `Expanded from ${rawKey} · release`;
+    } else if (targetKey === "HOME") {
+      loupeHint.textContent = "Pinned apps";
+    } else {
+      loupeHint.textContent = "Slide to adjust · release";
+    }
+
+    fixedLoupe.classList.add("show");
+
+    if (changed || !loupePreview.classList.contains("show")) {
+      clearTimeout(dwellTimer);
+      loupePreview.classList.remove("show");
+      if (targetKey !== "HOME") {
+        dwellTimer = setTimeout(() => {
+          const names = appsForKey(targetKey).map(a => a.name).join(", ");
+          loupePreview.textContent = `${targetKey} · ${names}`;
+          loupePreview.classList.add("show");
+        }, 150);
+      }
+    }
+  }
+
+  azRail.addEventListener("pointerdown", e => {
+    scrubbing = true;
+    azRail.setPointerCapture(e.pointerId);
+    const slots = railSlots();
+    const raw = slots[indexAtY(e.clientY)];
+    const resolved = resolvePopulatedKey(raw);
+    resolvedKey = null; // force fresh dwell preview
+    showFixedLoupe(resolved, raw);
+  });
+
+  azRail.addEventListener("pointermove", e => {
+    if (!scrubbing) return;
+    const slots = railSlots();
+    const raw = slots[indexAtY(e.clientY)];
+    const resolved = resolvePopulatedKey(raw);
+    showFixedLoupe(resolved, raw);
+  });
+
+  function finishScrub(commit) {
+    if (!scrubbing) return;
+    scrubbing = false;
+    clearTimeout(dwellTimer);
+    fixedLoupe.classList.remove("show");
+    loupePreview.classList.remove("show");
+    azRail.querySelectorAll(".scrub-target").forEach(el => el.classList.remove("scrub-target"));
+
+    if (commit && resolvedKey) {
+      state.modal = null;
+      if (resolvedKey === "HOME") {
+        state.activeKey = null;
+      } else {
+        // Never bounce back Home on repeated tap (guards e-ink double-tap)
+        state.activeKey = resolvedKey;
+      }
+      state.focusIdx = -1;
+      render();
+    }
+  }
+
+  azRail.addEventListener("pointerup", () => finishScrub(true));
+  azRail.addEventListener("pointercancel", () => finishScrub(false));
+
+  // =========================================================
+  // MODALS: Cover, Search, Frozen Recent, Quick Note
+  // =========================================================
+  function renderModal() {
+    const existing = einkScreen.querySelector(".eink-modal");
+    if (existing) existing.remove();
+    if (!state.modal) return;
+
+    const modal = document.createElement("div");
+    modal.className = "eink-modal";
+
+    if (state.modal.type === "cover") {
+      const apps = COVERS[state.modal.name] || [];
+      modal.innerHTML = `
+        <div class="modal-header">
+          <span>${state.modal.name} Cover</span>
+          <button type="button" class="w-btn" id="closeModal">Close</button>
+        </div>
+        <div class="letter-apps" style="margin-top:auto">
+          ${apps.map(name => `
+            <button type="button" class="letter-app-row" data-app="${name}">
+              <span>${name}</span>
+              <span class="cat">Launch</span>
+            </button>
+          `).join("")}
+        </div>
+      `;
+      einkScreen.appendChild(modal);
+      modal.querySelector("#closeModal").addEventListener("click", () => { state.modal = null; render(); });
+      modal.querySelectorAll(".letter-app-row").forEach(btn => {
+        btn.addEventListener("click", () => launchApp(btn.dataset.app));
+      });
+    } else if (state.modal.type === "recent") {
+      modal.innerHTML = `
+        <div class="modal-header">
+          <span>Recent (frozen on Home)</span>
+          <button type="button" class="w-btn" id="closeModal">Close</button>
+        </div>
+        <div class="letter-apps" style="margin-top:auto">
+          ${state.recentApps.map(name => `
+            <button type="button" class="letter-app-row" data-app="${name}">
+              <span>${name}</span>
+              <span class="cat">Recent</span>
+            </button>
+          `).join("")}
+        </div>
+      `;
+      einkScreen.appendChild(modal);
+      modal.querySelector("#closeModal").addEventListener("click", () => { state.modal = null; render(); });
+      modal.querySelectorAll(".letter-app-row").forEach(btn => {
+        btn.addEventListener("click", () => launchApp(btn.dataset.app));
+      });
+    } else if (state.modal.type === "search") {
+      const q = (state.modal.q || "").trim().toLowerCase();
+      const matches = (q ? APPS.filter(a => a.name.toLowerCase().includes(q)) : APPS).slice(0, 7);
+      modal.innerHTML = `
+        <div class="modal-header">
+          <span>Search Apps</span>
+          <button type="button" class="w-btn" id="closeModal">Close</button>
+        </div>
+        <input type="text" class="search-input" id="searchBox" placeholder="Type app name or BOOX Settings..." value="${state.modal.q || ""}" />
+        <div class="letter-apps">
+          ${matches.map(a => `
+            <button type="button" class="letter-app-row" data-app="${a.name}">
+              <span>${a.name}</span>
+              <span class="cat">${a.cat}</span>
+            </button>
+          `).join("")}
+        </div>
+      `;
+      einkScreen.appendChild(modal);
+      modal.querySelector("#closeModal").addEventListener("click", () => { state.modal = null; render(); });
+      const input = modal.querySelector("#searchBox");
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+      input.addEventListener("input", () => {
+        state.modal.q = input.value;
+        renderModal();
+      });
+      modal.querySelectorAll(".letter-app-row").forEach(btn => {
+        btn.addEventListener("click", () => launchApp(btn.dataset.app));
+      });
+    } else if (state.modal.type === "note") {
+      modal.innerHTML = `
+        <div class="modal-header">
+          <span>Quick Note (Standalone Activity)</span>
+          <button type="button" class="w-btn" id="closeModal">Done</button>
+        </div>
+        <canvas class="note-canvas" id="noteCanvas" width="298" height="444"></canvas>
+        <div class="note-tools">
+          <span>Onyx raw ink · autosaves each stroke</span>
+          <button type="button" class="w-btn" id="clearNote">Clear</button>
+        </div>
+      `;
+      einkScreen.appendChild(modal);
+      const canvas = modal.querySelector("#noteCanvas");
+      const ctx = canvas.getContext("2d");
+
+      function drawRules() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.save();
+        ctx.strokeStyle = "#dcdad0";
+        ctx.lineWidth = 1;
+        for (let y = 34; y < canvas.height; y += 30) {
+          ctx.beginPath();
+          ctx.moveTo(14, y);
+          ctx.lineTo(canvas.width - 14, y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      drawRules();
+
+      let drawing = false;
+      function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: (e.clientX - rect.left) * (canvas.width / rect.width),
+          y: (e.clientY - rect.top) * (canvas.height / rect.height)
+        };
+      }
+      canvas.addEventListener("pointerdown", e => {
+        drawing = true;
+        const p = getPos(e);
+        ctx.strokeStyle = "#080808";
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+      });
+      canvas.addEventListener("pointermove", e => {
+        if (!drawing) return;
+        const p = getPos(e);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      });
+      window.addEventListener("pointerup", () => { drawing = false; });
+
+      modal.querySelector("#clearNote").addEventListener("click", drawRules);
+      modal.querySelector("#closeModal").addEventListener("click", () => {
+        state.modal = null;
+        showToast("Quick note autosaved");
+        render();
+      });
+    }
+  }
+
+  function render() {
+    lowerBody.classList.toggle("left-handed", state.leftHanded);
+    handToggle.textContent = state.leftHanded ? "Left-handed" : "Right-handed";
+    volReadout.textContent = `${state.volume}% (${state.playing ? "audio active → volume" : "silent → focus"})`;
+
+    renderRail();
+    renderMainPane();
+    renderModal();
+
+    dockSearch.classList.toggle("active", state.modal && state.modal.type === "search");
+    dockRecent.classList.toggle("active", state.modal && state.modal.type === "recent");
+    dockNote.classList.toggle("active", state.modal && state.modal.type === "note");
+  }
+
+  // =========================================================
+  // HARDWARE KEYS: Focus step + audio volume release + long-press commit
+  // =========================================================
+  function handleVolumeShort(delta) {
+    if (state.playing) {
+      state.volume = Math.max(0, Math.min(100, state.volume + (delta < 0 ? 5 : -5)));
+      showToast(`System Volume: ${state.volume}%`);
+      render();
+      return;
+    }
+
+    if (state.activeKey === null) {
+      const count = PINNED.length;
+      if (state.focusIdx === -1) {
+        state.focusIdx = delta > 0 ? 0 : count - 1;
+      } else {
+        // Stop at list ends on Home
+        state.focusIdx = Math.max(0, Math.min(count - 1, state.focusIdx + delta));
+      }
+      render();
+      return;
+    }
+
+    const apps = appsForKey(state.activeKey);
+    if (state.focusIdx === -1) {
+      state.focusIdx = delta > 0 ? 0 : apps.length - 1;
+    } else {
+      const next = state.focusIdx + delta;
+      if (next >= apps.length) {
+        const nextKey = neighborPopulated(state.activeKey, 1);
+        if (nextKey) { state.activeKey = nextKey; state.focusIdx = 0; }
+      } else if (next < 0) {
+        const prevKey = neighborPopulated(state.activeKey, -1);
+        if (prevKey) {
+          state.activeKey = prevKey;
+          state.focusIdx = appsForKey(prevKey).length - 1;
+        }
+      } else {
+        state.focusIdx = next;
+      }
+    }
+    render();
+  }
+
+  function handleVolumeDownLong() {
+    if (state.focusIdx < 0) {
+      showToast("Press Vol+ / Vol− first to focus an app");
+      return;
+    }
+    const list = state.activeKey === null ? PINNED : appsForKey(state.activeKey);
+    const target = list[state.focusIdx];
+    if (target) launchApp(target.name);
+  }
+
+  function handleVolumeUpLong() {
+    state.modal = null;
+    state.activeKey = null;
+    state.focusIdx = -1;
+    showToast("Returned Home");
+    render();
+  }
+
+  // Support both click and real hold on physical frame Vol buttons
+  function bindLongPressKey(el, onShort, onLong) {
+    let timer = null;
+    let firedLong = false;
+    el.addEventListener("pointerdown", () => {
+      firedLong = false;
+      timer = setTimeout(() => { firedLong = true; onLong(); }, 450);
+    });
+    el.addEventListener("pointerup", () => {
+      clearTimeout(timer);
+      if (!firedLong) onShort();
+    });
+    el.addEventListener("pointerleave", () => clearTimeout(timer));
+  }
+
+  bindLongPressKey(document.getElementById("hwVolUp"), () => handleVolumeShort(-1), handleVolumeUpLong);
+  bindLongPressKey(document.getElementById("hwVolDown"), () => handleVolumeShort(1), handleVolumeDownLong);
+  document.getElementById("hwFn").addEventListener("click", () => {
+    state.modal = state.modal && state.modal.type === "note" ? null : { type: "note" };
+    render();
+  });
+
+  // Inspector hardware test pills
+  document.getElementById("btnVolUp").addEventListener("click", () => handleVolumeShort(-1));
+  document.getElementById("btnVolDown").addEventListener("click", () => handleVolumeShort(1));
+  document.getElementById("btnVolLaunch").addEventListener("click", handleVolumeDownLong);
+  document.getElementById("btnVolHome").addEventListener("click", handleVolumeUpLong);
+  document.getElementById("btnRefresh").addEventListener("click", () => {
+    triggerGC16Flash();
+    showToast("Full GC16 e-ink refresh");
+  });
+
+  // Toolbar controls
+  document.querySelectorAll("[data-rail]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-rail]").forEach(b => b.setAttribute("aria-pressed", "false"));
+      btn.setAttribute("aria-pressed", "true");
+      state.railMode = btn.dataset.rail;
+      render();
+    });
+  });
+
+  document.querySelectorAll("[data-switcher]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-switcher]").forEach(b => b.setAttribute("aria-pressed", "false"));
+      btn.setAttribute("aria-pressed", "true");
+      state.switcherStyle = btn.dataset.switcher;
+      render();
+    });
+  });
+
+  handToggle.addEventListener("click", () => {
+    state.leftHanded = !state.leftHanded;
+    render();
+  });
+
+  // Bottom dock buttons
+  dockSearch.addEventListener("click", () => {
+    state.modal = state.modal && state.modal.type === "search" ? null : { type: "search", q: "" };
+    render();
+  });
+  dockRecent.addEventListener("click", () => {
+    state.modal = state.modal && state.modal.type === "recent" ? null : { type: "recent" };
+    render();
+  });
+  dockNote.addEventListener("click", () => {
+    state.modal = state.modal && state.modal.type === "note" ? null : { type: "note" };
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

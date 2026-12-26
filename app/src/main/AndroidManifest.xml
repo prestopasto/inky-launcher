@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Optional: Today & Agenda widgets read upcoming events when user grants access -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+
+    <!-- Required for LauncherApps / PackageManager visibility on Android 11+ -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:supportsRtl="false"
+        android:theme="@style/Theme.SlateLauncher">
+
+        <!-- Main Home Launcher Activity -->
+        <activity
+            android:name=".MainActivity"
+            android:clearTaskOnLaunch="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:stateNotNeeded="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Standalone exported Quick Note Activity so BOOX left Function key can launch it directly -->
+        <activity
+            android:name=".QuickNoteActivity"
+            android:exported="true"
+            android:label="@string/quick_note_label"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Day-1 Palma 3 Device Spike Diagnostics -->
+        <activity
+            android:name=".DeviceSpikeActivity"
+            android:exported="false"
+            android:label="@string/device_spike_label" />
+
+    </application>
+</manifest>
