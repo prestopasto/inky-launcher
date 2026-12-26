@@ -39,10 +39,8 @@ import com.slatelauncher.domain.RailResolver
 import com.slatelauncher.eink.EpdRefreshController
 import com.slatelauncher.eink.OnyxEpdRefreshController
 import com.slatelauncher.ui.components.BottomDock
-import com.slatelauncher.ui.components.FixedLoupe
 import com.slatelauncher.ui.components.LauncherModal
 import com.slatelauncher.ui.components.ModalSheetOverlay
-import com.slatelauncher.ui.components.ScrubState
 import com.slatelauncher.ui.components.ThumbRail
 import com.slatelauncher.ui.components.ThumbZone
 import com.slatelauncher.ui.components.WidgetDeck
@@ -73,7 +71,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var thumbZoneView: ComposeView
     private lateinit var thumbRailView: ComposeView
     private lateinit var railDividerView: View
-    private lateinit var fixedLoupeView: ComposeView
     private lateinit var bottomDockView: ComposeView
     private lateinit var modalOverlayView: ComposeView
     private lateinit var flashOverlayView: View
@@ -82,7 +79,6 @@ class MainActivity : ComponentActivity() {
     private var activeWidgetTab by mutableStateOf(WidgetTab.TODAY)
     private var activeLetterKey by mutableStateOf<String?>(null)
     private var focusIndex by mutableIntStateOf(HardwareFocusController.IDLE_FOCUS)
-    private var scrubState by mutableStateOf(ScrubState())
     private var activeModal by mutableStateOf<LauncherModal?>(null)
     private var nowTime by mutableStateOf(LocalDateTime.now())
     private var calendarState by mutableStateOf<CalendarState>(CalendarState.PermissionMissing)
@@ -117,7 +113,6 @@ class MainActivity : ComponentActivity() {
         // Apply per-View e-ink modes
         epdController.setQualityMode(widgetDeckView)
         epdController.setQualityMode(thumbZoneView)
-        epdController.setFastMode(fixedLoupeView)
 
         appRepository.start()
         lifecycleScope.launch {
@@ -157,7 +152,6 @@ class MainActivity : ComponentActivity() {
         // Reset to ★ in onStop so returning Home paints cleanly once instead of flashing an old letter
         activeLetterKey = null
         focusIndex = HardwareFocusController.IDLE_FOCUS
-        scrubState = ScrubState(active = false)
         activeModal = null
     }
 
@@ -258,21 +252,7 @@ class MainActivity : ComponentActivity() {
         lowerRow.addView(railDividerView)
         lowerRow.addView(thumbRailView)
 
-        // 3. Fixed-position Loupe View pinned in the calm top band of the lower thumb region
-        fixedLoupeView = ComposeView(this).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP
-            ).apply {
-                topMargin = dp(12)
-                marginStart = dp(12)
-                marginEnd = dp(48)
-            }
-        }
-
         lowerStack.addView(lowerRow)
-        lowerStack.addView(fixedLoupeView)
 
         // 4. Bottom Dock View (Search | Recent | Quick Note)
         bottomDockView = ComposeView(this).apply {
@@ -312,21 +292,15 @@ class MainActivity : ComponentActivity() {
 
     private fun applyHandednessOrder(leftHanded: Boolean) {
         lowerRow.removeAllViews()
-        val loupeParams = fixedLoupeView.layoutParams as FrameLayout.LayoutParams
         if (leftHanded) {
             lowerRow.addView(thumbRailView)
             lowerRow.addView(railDividerView)
             lowerRow.addView(thumbZoneView)
-            loupeParams.marginStart = dp(48)
-            loupeParams.marginEnd = dp(12)
         } else {
             lowerRow.addView(thumbZoneView)
             lowerRow.addView(railDividerView)
             lowerRow.addView(thumbRailView)
-            loupeParams.marginStart = dp(12)
-            loupeParams.marginEnd = dp(48)
         }
-        fixedLoupeView.layoutParams = loupeParams
     }
 
     private fun resolvePinnedApps(allApps: List<AppEntry>, settings: LauncherSettings): List<AppEntry> {
@@ -412,7 +386,6 @@ class MainActivity : ComponentActivity() {
                 val allApps by appRepository.apps.collectAsState()
                 val settings by settingsFlow.collectAsState()
                 val pinned = resolvePinnedApps(allApps, settings)
-                val populated = allApps.map { it.bucketKey }.toSet()
                 val letterApps = activeLetterKey?.let { key -> allApps.filter { it.bucketKey == key } }.orEmpty()
 
                 ThumbZone(
@@ -420,7 +393,6 @@ class MainActivity : ComponentActivity() {
                     pinnedApps = pinned,
                     covers = settings.covers,
                     letterApps = letterApps,
-                    populatedKeys = populated,
                     focusIndex = focusIndex,
                     onLaunchApp = ::launchEntry,
                     onOpenCover = { primary ->
@@ -433,10 +405,6 @@ class MainActivity : ComponentActivity() {
                     },
                     onTogglePin = { entry ->
                         lifecycleScope.launch { launcherPrefs.togglePin(entry.packageName) }
-                    },
-                    onSelectLetterKey = { key ->
-                        activeLetterKey = key
-                        focusIndex = HardwareFocusController.IDLE_FOCUS
                     }
                 )
             }
@@ -452,26 +420,13 @@ class MainActivity : ComponentActivity() {
                     activeLetterKey = activeLetterKey,
                     populatedKeys = populated,
                     installedOnly = settings.installedOnlyRail,
-                    scrubState = scrubState,
-                    onScrubChanged = { scrubState = it },
-                    onCommitKey = { resolved ->
+                    onSelectKey = { resolved ->
                         activeModal = null
                         modalOverlayView.visibility = View.GONE
                         activeLetterKey = if (resolved == RailResolver.HOME_KEY) null else resolved
                         focusIndex = HardwareFocusController.IDLE_FOCUS
                     }
                 )
-            }
-        }
-
-        fixedLoupeView.setContent {
-            SlateTheme {
-                val allApps by appRepository.apps.collectAsState()
-                val previewApps = if (scrubState.active && scrubState.resolvedKey != RailResolver.HOME_KEY) {
-                    allApps.filter { it.bucketKey == scrubState.resolvedKey }
-                } else emptyList()
-
-                FixedLoupe(scrubState = scrubState, previewApps = previewApps)
             }
         }
 
@@ -612,7 +567,7 @@ class MainActivity : ComponentActivity() {
                 currentKey = key,
                 currentFocus = focusIndex,
                 populatedKeys = populated,
-                countForKey = { k -> allApps.count { it.bucketKey == k }.coerceAtMost(7) },
+                countForKey = { k -> allApps.count { it.bucketKey == k } },
                 delta = delta
             )
             activeLetterKey = result.activeKey
@@ -627,7 +582,7 @@ class MainActivity : ComponentActivity() {
         val target = if (activeLetterKey == null) {
             resolvePinnedApps(allApps, settings).getOrNull(focusIndex)
         } else {
-            allApps.filter { it.bucketKey == activeLetterKey }.take(7).getOrNull(focusIndex)
+            allApps.filter { it.bucketKey == activeLetterKey }.getOrNull(focusIndex)
         }
         if (target != null) launchEntry(target)
     }

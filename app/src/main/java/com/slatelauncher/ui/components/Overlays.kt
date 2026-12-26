@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,73 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.slatelauncher.data.AppEntry
 import com.slatelauncher.data.LauncherSettings
-import com.slatelauncher.domain.RailResolver
 import com.slatelauncher.ui.theme.SlateColors
-import kotlinx.coroutines.delay
-
-/**
- * Fixed-position e-ink loupe rendered inside its own Android View host so fast EPD refresh
- * applies only to this rectangle without leaving vertical ghost trails.
- */
-@Composable
-fun FixedLoupe(
-    scrubState: ScrubState,
-    previewApps: List<AppEntry>
-) {
-    if (!scrubState.active) return
-
-    var showDwellPreview by remember(scrubState.resolvedKey) { mutableStateOf(false) }
-    LaunchedEffect(scrubState.resolvedKey) {
-        showDwellPreview = false
-        if (scrubState.resolvedKey != RailResolver.HOME_KEY) {
-            delay(150)
-            showDwellPreview = true
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(2.dp, SlateColors.Ink, RoundedCornerShape(6.dp))
-            .background(SlateColors.Ink, RoundedCornerShape(6.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Bottom
-        ) {
-            Text(
-                text = if (scrubState.resolvedKey == RailResolver.HOME_KEY) "★ Home" else scrubState.resolvedKey,
-                color = SlateColors.Paper,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = when {
-                    scrubState.resolvedKey == RailResolver.HOME_KEY -> "Pinned apps"
-                    scrubState.rawKey != scrubState.resolvedKey -> "Expanded from ${scrubState.rawKey}"
-                    else -> "Release to open"
-                },
-                color = SlateColors.Paper,
-                fontSize = 11.sp
-            )
-        }
-
-        if (showDwellPreview && previewApps.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "${scrubState.resolvedKey} · ${previewApps.take(5).joinToString(", ") { it.label }}",
-                color = SlateColors.Paper,
-                fontSize = 12.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
 
 @Composable
 fun BottomDock(

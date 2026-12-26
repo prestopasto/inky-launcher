@@ -25,42 +25,32 @@ import androidx.compose.ui.unit.sp
 import com.slatelauncher.domain.RailResolver
 import com.slatelauncher.ui.theme.SlateColors
 
-data class ScrubState(
-    val active: Boolean = false,
-    val resolvedKey: String = RailResolver.HOME_KEY,
-    val rawKey: String = RailResolver.HOME_KEY
-)
-
 /**
  * 28-slot (★, A–Z, #) individual thumb rail anchored strictly below the Widget Deck.
  *
  * - Pure 1-bit white/black surface (no grey fills to avoid fast-mode dithering/ghosting).
  * - Excludes its full rect from Android 16 edge Back gestures (exempt from 200dp cap as HOME).
- * - Finger-down immediately displays the fixed-position e-ink loupe; 1:1 vertical scrub updates
- *   only the loupe view, committing the list once on finger-up.
+ * - Updates the app list live on finger-down and as you scrub vertically, emitting only when
+ *   the resolved populated key actually changes.
  */
 @Composable
 fun ThumbRail(
     activeLetterKey: String?,
     populatedKeys: Set<String>,
     installedOnly: Boolean,
-    scrubState: ScrubState,
-    onScrubChanged: (ScrubState) -> Unit,
-    onCommitKey: (String) -> Unit
+    onSelectKey: (String) -> Unit
 ) {
     val slots = remember(populatedKeys, installedOnly) {
         RailResolver.visibleSlots(populatedKeys, installedOnly)
     }
     var railHeightPx by remember { mutableIntStateOf(1) }
 
-    fun keyAtY(y: Float): Pair<String, String> {
+    fun resolvedKeyAtY(y: Float): String {
         val clamped = y.coerceIn(0f, (railHeightPx - 1).coerceAtLeast(0).toFloat())
         val idx = ((clamped / railHeightPx.coerceAtLeast(1)) * slots.size)
             .toInt()
             .coerceIn(0, slots.lastIndex)
-        val raw = slots[idx]
-        val resolved = RailResolver.resolvePopulatedKey(raw, populatedKeys)
-        return raw to resolved
+        return RailResolver.resolvePopulatedKey(slots[idx], populatedKeys)
     }
 
     Column(
@@ -72,22 +62,19 @@ fun ThumbRail(
             .pointerInput(slots, populatedKeys) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    val (downRaw, downResolved) = keyAtY(down.position.y)
-                    var lastResolved = downResolved
-                    onScrubChanged(ScrubState(active = true, resolvedKey = downResolved, rawKey = downRaw))
+                    var lastResolved = resolvedKeyAtY(down.position.y)
+                    onSelectKey(lastResolved)
                     down.consume()
 
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull() ?: break
-                        if (!change.pressed) {
-                            onScrubChanged(ScrubState(active = false))
-                            onCommitKey(lastResolved)
-                            break
+                        if (!change.pressed) break
+                        val resolved = resolvedKeyAtY(change.position.y)
+                        if (resolved != lastResolved) {
+                            lastResolved = resolved
+                            onSelectKey(resolved)
                         }
-                        val (raw, resolved) = keyAtY(change.position.y)
-                        lastResolved = resolved
-                        onScrubChanged(ScrubState(active = true, resolvedKey = resolved, rawKey = raw))
                         change.consume()
                     }
                 }
@@ -96,11 +83,7 @@ fun ThumbRail(
         slots.forEach { slot ->
             val isHome = slot == RailResolver.HOME_KEY
             val isEmpty = !isHome && slot !in populatedKeys
-            val isSelected = if (scrubState.active) {
-                scrubState.resolvedKey == slot
-            } else {
-                (isHome && activeLetterKey == null) || (!isHome && activeLetterKey == slot)
-            }
+            val isSelected = (isHome && activeLetterKey == null) || (!isHome && activeLetterKey == slot)
 
             Box(
                 modifier = Modifier
