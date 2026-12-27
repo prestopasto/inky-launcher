@@ -329,8 +329,8 @@ class MainActivity : ComponentActivity() {
             thumbZone = thumbZoneView,
             railDivider = railDividerView,
             thumbRail = thumbRailView,
-            railWidthPx = dp(36),
-            dividerWidthPx = dp(2)
+            railWidthPx = dp(44),
+            dividerWidthPx = dp(1)
         ).apply {
             setBackgroundColor(AndroidColor.WHITE)
             layoutParams = FrameLayout.LayoutParams(

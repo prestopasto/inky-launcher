@@ -7,7 +7,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -83,30 +88,26 @@ fun ThumbRail(
             val isEmpty = !isSpecial && slot !in populatedKeys
             val isSelected = activeRailKey == slot
 
-            if (slot == RailResolver.RECENT_KEY) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.5.dp)
-                        .background(SlateColors.Ink)
-                )
-            } else if (slot == RailResolver.HOME_KEY) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(SlateColors.Ink)
-                )
-            }
 
             Box(
                 modifier = Modifier
                     .weight(RailResolver.slotWeight(slot))
                     .fillMaxWidth()
-                    .background(if (isSelected) SlateColors.Ink else SlateColors.Paper),
+                    .background(if (isSelected) SlateColors.Ink else SlateColors.Paper)
+                    .drawBehind {
+                        if (isSpecial) drawRect(SlateColors.Ink, size = size.copy(height = 1.dp.roundToPx().toFloat()))
+                    },
                 contentAlignment = Alignment.Center
             ) {
-                Text(
+                if (isSpecial) {
+                    val home = slot == RailResolver.HOME_KEY
+                    Icon(
+                        if (home) Icons.Filled.Star else Icons.Filled.Replay,
+                        contentDescription = if (home) "Favorites" else "Recent apps",
+                        tint = if (isSelected) SlateColors.Paper else SlateColors.Ink,
+                        modifier = Modifier.size(22.dp)
+                    )
+                } else Text(
                     text = slot,
                     color = when {
                         isSelected -> SlateColors.Paper
@@ -114,12 +115,11 @@ fun ThumbRail(
                         else -> SlateColors.Ink
                     },
                     fontSize = when {
-                        isSpecial -> 17.sp
-                        installedOnly -> 11.sp
-                        isEmpty -> 9.sp
-                        else -> 10.sp
+                        installedOnly -> 13.sp
+                        isEmpty -> 10.sp
+                        else -> 12.sp
                     },
-                    fontWeight = if (isEmpty && !isSelected) FontWeight.Normal else FontWeight.Bold,
+                    fontWeight = if (isEmpty && !isSelected) FontWeight.Medium else FontWeight.Bold,
                     maxLines = 1
                 )
             }

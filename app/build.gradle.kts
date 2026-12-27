@@ -12,8 +12,8 @@ android {
         applicationId = "com.slatelauncher"
         minSdk = 33
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.2.0-widgets"
+        versionCode = 11
+        versionName = "0.2.1-polished"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

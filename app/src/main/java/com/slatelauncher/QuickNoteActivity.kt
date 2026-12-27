@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.slatelauncher.ui.components.SlateOutlinedButton
+import com.slatelauncher.ui.components.SlateSolidButton
 import com.slatelauncher.ui.theme.SlateColors
 import com.slatelauncher.ui.theme.SlateTheme
 import java.io.File
@@ -85,13 +86,13 @@ private fun QuickNoteScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                Text("Quick Note", color = SlateColors.Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("Autosaves each stroke · $lastInputType", color = SlateColors.InkMuted, fontSize = 11.sp)
+            Column(Modifier.weight(1f)) {
+                Text("Quick Note", color = SlateColors.Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Autosave · $lastInputType", color = SlateColors.InkMuted, fontSize = 12.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SlateOutlinedButton("Clear") {
@@ -99,7 +100,7 @@ private fun QuickNoteScreen(
                     activeStroke = emptyList()
                     noteFile.delete()
                 }
-                SlateOutlinedButton("Done", onClick = onDone)
+                SlateSolidButton("Done", onClick = onDone)
             }
         }
         Box(Modifier.fillMaxWidth().height(1.5.dp).background(SlateColors.Ink))

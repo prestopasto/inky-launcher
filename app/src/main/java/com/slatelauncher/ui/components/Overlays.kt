@@ -8,6 +8,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -96,26 +98,17 @@ fun ModalSheetOverlay(
             .fillMaxSize()
             .background(SlateColors.Paper)
             .systemBarsPadding()
+            .imePadding()
     ) {
         when (modal) {
             is LauncherModal.ManageWidgets -> {
-                ModalHeader("Top Deck Widgets (${settings.widgetSlots.size})", onDismiss)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Reorder, style, or add Android & built-in widgets.",
-                        color = SlateColors.InkMuted,
-                        fontSize = 12.sp,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp)
-                    )
-                    SlateSolidButton("+ Add Widget", onClick = onOpenAddWidgetPicker)
-                }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
+                ModalHeader("Manage Widgets (${settings.widgetSlots.size})", onDismiss)
+                SlateSolidButton(
+                    "+ Add Widget",
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    onClick = onOpenAddWidgetPicker
+                )
+                Box(Modifier.fillMaxWidth().height(0.5.dp).background(SlateColors.RuleSoft))
 
                 if (settings.widgetSlots.isEmpty()) {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -128,47 +121,42 @@ fun ModalSheetOverlay(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = slot.label,
+                                        color = SlateColors.Ink,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                    )
+                                    Text(
+                                        if (slot is WidgetSlot.BuiltIn) "Built-in" else "Android",
+                                        color = SlateColors.InkMuted,
+                                        fontSize = 13.sp
+                                    )
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = slot.label,
-                                            color = SlateColors.Ink,
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = when (slot) {
-                                                is WidgetSlot.BuiltIn -> "Built-in e-ink widget"
-                                                is WidgetSlot.AppWidget -> "Android widget · ${slot.renderMode.label}"
-                                            },
-                                            color = SlateColors.InkMuted,
-                                            fontSize = 11.5.sp
-                                        )
-                                    }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        if (idx > 0) {
-                                            SlateOutlinedButton("↑") { onMoveWidgetSlot(slot.slotId, -1) }
+                                    if (idx > 0) {
+                                        SlateOutlinedButton("↑", Modifier.width(44.dp)) { onMoveWidgetSlot(slot.slotId, -1) }
+                                    } else Spacer(Modifier.width(44.dp))
+                                    if (idx < settings.widgetSlots.lastIndex) {
+                                        SlateOutlinedButton("↓", Modifier.width(44.dp)) { onMoveWidgetSlot(slot.slotId, 1) }
+                                    } else Spacer(Modifier.width(44.dp))
+                                    if (slot is WidgetSlot.AppWidget) {
+                                        SlateOutlinedButton(slot.renderMode.label, Modifier.weight(1f)) {
+                                            onCycleWidgetRenderMode(slot.appWidgetId)
                                         }
-                                        if (idx < settings.widgetSlots.lastIndex) {
-                                            SlateOutlinedButton("↓") { onMoveWidgetSlot(slot.slotId, +1) }
-                                        }
-                                        if (slot is WidgetSlot.AppWidget) {
-                                            SlateOutlinedButton(slot.renderMode.label) {
-                                                onCycleWidgetRenderMode(slot.appWidgetId)
-                                            }
-                                        }
-                                        SlateOutlinedButton("Remove") { onRemoveWidgetSlot(slot) }
-                                    }
+                                    } else Spacer(Modifier.weight(1f))
+                                    SlateOutlinedButton("Remove") { onRemoveWidgetSlot(slot) }
                                 }
                             }
-                            Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
+                            Box(Modifier.fillMaxWidth().height(0.5.dp).background(SlateColors.RuleSoft))
                         }
                     }
                 }
@@ -191,19 +179,19 @@ fun ModalSheetOverlay(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp)
-                        .border(1.5.dp, SlateColors.Ink, RoundedCornerShape(4.dp))
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .border(1.dp, SlateColors.Ink, RoundedCornerShape(2.dp))
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     if (query.isEmpty()) {
-                        Text("Filter widgets (Notion, Calendar, Clock…)", color = SlateColors.InkMuted, fontSize = 14.sp)
+                        Text("Filter Android widgets", color = SlateColors.InkMuted, fontSize = 14.sp)
                     }
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it },
                         singleLine = true,
                         cursorBrush = SolidColor(SlateColors.Ink),
-                        textStyle = TextStyle(color = SlateColors.Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                        textStyle = TextStyle(color = SlateColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -212,17 +200,17 @@ fun ModalSheetOverlay(
                     if (missingBuiltIns.isNotEmpty() && query.isBlank()) {
                         item(key = "header_builtin") {
                             Text(
-                                text = "Pre-built e-ink widgets",
+                                text = "Built-in widgets",
                                 color = SlateColors.InkMuted,
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                             )
                         }
                         items(missingBuiltIns, key = { "builtin_${it.id}" }) { kind ->
                             IconPackOptionRow(
                                 title = kind.defaultLabel,
-                                subtitle = "Built-in monochrome widget",
+                                subtitle = "",
                                 selected = false,
                                 onClick = { onAddBuiltInWidget(kind) }
                             )
@@ -231,11 +219,11 @@ fun ModalSheetOverlay(
 
                     item(key = "header_android") {
                         Text(
-                            text = "Installed Android widgets (${filteredAndroid.size}) · third-party widgets may ghost",
+                            text = "Android widgets (${filteredAndroid.size}) · may ghost on e-ink",
                             color = SlateColors.InkMuted,
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                         )
                     }
 
@@ -256,12 +244,12 @@ fun ModalSheetOverlay(
             is LauncherModal.IconPacks -> {
                 ModalHeader("Icon Pack", onDismiss)
                 Text(
-                    text = "Select an installed icon pack APK (ADW / Nova / Inkline format). Unthemed apps automatically use Slate's monochrome filter.",
+                    text = "Choose an ADW, Nova or Inkline pack. Missing icons use monochrome system icons.",
                     color = SlateColors.InkMuted,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
-                Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
+                Box(Modifier.fillMaxWidth().height(0.5.dp).background(SlateColors.RuleSoft))
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     item(key = "system_default") {
                         val selected = settings.iconPackPackage == null
@@ -287,12 +275,12 @@ fun ModalSheetOverlay(
             is LauncherModal.Favorites -> {
                 ModalHeader("Favorites (${favoritePackages.size})", onDismiss)
                 Text(
-                    text = "Tap apps to add or remove from ★ (sorted alphabetically).",
+                    text = "Tap an app to add or remove it.",
                     color = SlateColors.InkMuted,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
-                Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
+                Box(Modifier.fillMaxWidth().height(0.5.dp).background(SlateColors.RuleSoft))
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     items(allApps, key = { it.componentKey }) { app ->
                         val isFav = app.packageName in favoritePackages
@@ -302,7 +290,7 @@ fun ModalSheetOverlay(
                                 .height(54.dp)
                                 .background(if (isFav) SlateColors.Ink else SlateColors.Paper)
                                 .clickable { onToggleFavorite(app) }
-                                .padding(horizontal = 14.dp),
+                                .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             if (settings.showAppIcons) {
@@ -325,7 +313,7 @@ fun ModalSheetOverlay(
                                 modifier = Modifier.padding(start = 10.dp)
                             )
                         }
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
+                        Box(Modifier.fillMaxWidth().height(0.5.dp).background(SlateColors.RuleSoft))
                     }
                 }
             }
@@ -337,19 +325,19 @@ fun ModalSheetOverlay(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp)
-                        .border(1.5.dp, SlateColors.Ink, RoundedCornerShape(4.dp))
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .border(1.dp, SlateColors.Ink, RoundedCornerShape(2.dp))
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     if (query.isEmpty()) {
-                        Text("Type an app name… (long-press to ★)", color = SlateColors.InkMuted, fontSize = 14.sp)
+                        Text("App name · Long-press to favorite", color = SlateColors.InkMuted, fontSize = 14.sp)
                     }
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it },
                         singleLine = true,
                         cursorBrush = SolidColor(SlateColors.Ink),
-                        textStyle = TextStyle(color = SlateColors.Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                        textStyle = TextStyle(color = SlateColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -360,8 +348,11 @@ fun ModalSheetOverlay(
                     else allApps.filter { it.label.contains(trimmed, ignoreCase = true) }.take(10)
                 }
 
-                Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    matches.forEach { app ->
+                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    if (matches.isEmpty()) {
+                        item { Text("No matching apps", Modifier.padding(16.dp), color = SlateColors.InkMuted) }
+                    }
+                    items(matches, key = { it.componentKey }) { app ->
                         val isFav = app.packageName in favoritePackages
                         Row(
                             modifier = Modifier
@@ -374,7 +365,7 @@ fun ModalSheetOverlay(
                                         onToggleFavorite(app)
                                     }
                                 )
-                                .padding(horizontal = 14.dp),
+                                .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             if (settings.showAppIcons) {
@@ -396,20 +387,19 @@ fun ModalSheetOverlay(
                                 fontSize = if (isFav) 16.sp else 12.sp
                             )
                         }
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
+                        Box(Modifier.fillMaxWidth().height(0.5.dp).background(SlateColors.RuleSoft))
                     }
-                    Spacer(Modifier.weight(1f))
-                    Box(Modifier.fillMaxWidth().height(1.5.dp).background(SlateColors.Ink))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        SlateOutlinedButton("Favorites", onClick = onOpenFavoritesPicker)
-                        SlateOutlinedButton("Settings", onClick = onOpenSlateSettings)
-                        SlateOutlinedButton("GC16", onClick = onFullRefresh)
-                    }
+                }
+                Box(Modifier.fillMaxWidth().height(1.5.dp).background(SlateColors.Ink))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SlateOutlinedButton("Favorites", onClick = onOpenFavoritesPicker)
+                    SlateOutlinedButton("Settings", onClick = onOpenSlateSettings)
+                    SlateOutlinedButton("GC16", onClick = onFullRefresh)
                 }
             }
 
@@ -425,19 +415,19 @@ fun ModalSheetOverlay(
                         .weight(1f)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(14.dp),
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SlateOutlinedButton("Widgets", onClick = onOpenWidgetManager)
                         SlateOutlinedButton("Favorites", onClick = onOpenFavoritesPicker)
                         SlateOutlinedButton("Search", onClick = onOpenSearch)
                         SlateOutlinedButton("Note", onClick = onOpenQuickNote)
                     }
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
+                    Box(Modifier.fillMaxWidth().height(0.5.dp).background(SlateColors.RuleSoft))
                     SettingToggleRow(
                         title = "Show app icons",
-                        subtitle = "Display icons to the left of app names",
+                        subtitle = "",
                         checked = settings.showAppIcons,
                         onToggle = { onToggleShowAppIcons(!settings.showAppIcons) }
                     )
@@ -451,8 +441,8 @@ fun ModalSheetOverlay(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                                Text("Icon pack", color = SlateColors.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                Text(activePackLabel, color = SlateColors.InkMuted, fontSize = 12.sp)
+                                Text("Icon pack", color = SlateColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                Text(activePackLabel, color = SlateColors.InkMuted, fontSize = 13.sp)
                             }
                             SlateOutlinedButton("Choose", onClick = onOpenIconPackPicker)
                         }
@@ -465,8 +455,8 @@ fun ModalSheetOverlay(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("App list text size", color = SlateColors.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Preview: ${settings.listFontSizeSp} sp", color = SlateColors.InkMuted, fontSize = 12.sp)
+                            Text("App list text size", color = SlateColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Aa", color = SlateColors.Ink, fontSize = settings.listFontSizeSp.sp)
                         }
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -476,9 +466,9 @@ fun ModalSheetOverlay(
                                 onChangeFontSizeSp((settings.listFontSizeSp - 2).coerceAtLeast(16))
                             }
                             Text(
-                                text = "${settings.listFontSizeSp}",
+                                text = "${settings.listFontSizeSp} sp",
                                 color = SlateColors.Ink,
-                                fontSize = 15.sp,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             SlateOutlinedButton("+") {
@@ -486,7 +476,7 @@ fun ModalSheetOverlay(
                             }
                         }
                     }
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
+                    Box(Modifier.fillMaxWidth().height(0.5.dp).background(SlateColors.RuleSoft))
                     SettingToggleRow(
                         title = "Installed-only rail",
                         subtitle = "Hide empty letters for taller touch targets",
@@ -495,23 +485,23 @@ fun ModalSheetOverlay(
                     )
                     SettingToggleRow(
                         title = "Left-handed rail",
-                        subtitle = "Move A–Z thumb rail to the left edge",
+                        subtitle = "Move A–Z to the left edge",
                         checked = settings.leftHanded,
                         onToggle = { onToggleLeftHanded(!settings.leftHanded) }
                     )
                     SettingToggleRow(
-                        title = "Release Volume keys for audio",
-                        subtitle = "Let Volume keys control volume while media plays",
+                        title = "Volume keys for audio",
+                        subtitle = "Adjust volume while media plays",
                         checked = settings.releaseVolumeOnAudio,
                         onToggle = { onToggleVolumeAudioRelease(!settings.releaseVolumeOnAudio) }
                     )
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
+                    Box(Modifier.fillMaxWidth().height(0.5.dp).background(SlateColors.RuleSoft))
                     Text(
-                        text = "Missing an app? BOOX freezes unused apps by default, which hides them from third-party launchers. Unfreeze them in BOOX App Management.",
+                        text = "Missing an app? Unfreeze it in BOOX App Management.",
                         color = SlateColors.InkMuted,
-                        fontSize = 12.sp
+                        fontSize = 13.sp
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SlateOutlinedButton("Default Home", onClick = onOpenDefaultHomePicker)
                         SlateOutlinedButton("Device Spike", onClick = onOpenDeviceSpike)
                         SlateOutlinedButton("GC16 Refresh", onClick = onFullRefresh)
@@ -527,11 +517,11 @@ private fun ModalHeader(title: String, onClose: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, color = SlateColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(title, modifier = Modifier.weight(1f), color = SlateColors.Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         SlateOutlinedButton("Close", onClick = onClose)
     }
     Box(Modifier.fillMaxWidth().height(1.5.dp).background(SlateColors.Ink))
@@ -553,19 +543,21 @@ private fun SettingToggleRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, color = SlateColors.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = SlateColors.InkMuted, fontSize = 12.sp)
+            Text(title, color = SlateColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            if (subtitle.isNotEmpty()) Text(subtitle, color = SlateColors.InkMuted, fontSize = 13.sp)
         }
         Box(
             modifier = Modifier
-                .border(1.5.dp, SlateColors.Ink, RoundedCornerShape(4.dp))
-                .background(if (checked) SlateColors.Ink else SlateColors.Paper, RoundedCornerShape(4.dp))
-                .padding(horizontal = 10.dp, vertical = 4.dp)
+                .border(1.dp, SlateColors.Ink, RoundedCornerShape(2.dp))
+                .background(if (checked) SlateColors.Ink else SlateColors.Paper, RoundedCornerShape(2.dp))
+                .width(56.dp)
+                .padding(vertical = 8.dp),
+            contentAlignment = Alignment.Center
         ) {
             Text(
                 text = if (checked) "ON" else "OFF",
                 color = if (checked) SlateColors.Paper else SlateColors.Ink,
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -584,7 +576,7 @@ private fun IconPackOptionRow(
             .fillMaxWidth()
             .background(if (selected) SlateColors.Ink else SlateColors.Paper)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -597,10 +589,10 @@ private fun IconPackOptionRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
+            if (subtitle.isNotEmpty()) Text(
                 text = subtitle,
                 color = if (selected) SlateColors.Paper else SlateColors.InkMuted,
-                fontSize = 11.5.sp,
+                fontSize = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -612,5 +604,5 @@ private fun IconPackOptionRow(
             fontWeight = FontWeight.Bold
         )
     }
-    Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
+    Box(Modifier.fillMaxWidth().height(0.5.dp).background(SlateColors.RuleSoft))
 }

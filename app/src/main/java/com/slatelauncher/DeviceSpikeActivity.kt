@@ -156,11 +156,11 @@ private fun DeviceSpikeScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Palma 3 Device Spike", color = SlateColors.Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Palma 3 Device Spike", modifier = Modifier.weight(1f), color = SlateColors.Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             SlateOutlinedButton("Close", onClick = onClose)
         }
         Box(Modifier.fillMaxWidth().height(1.5.dp).background(SlateColors.Ink))
@@ -169,7 +169,7 @@ private fun DeviceSpikeScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(14.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             SpikeCard("Hardware & Display") {
@@ -182,7 +182,7 @@ private fun DeviceSpikeScreen(
             SpikeCard("Default Home Persistence") {
                 SpikeLine("Slate is Home", defaultHomeStatus)
                 Spacer(Modifier.height(6.dp))
-                SlateOutlinedButton("Open Default Home Picker", onClick = onOpenHomePicker)
+                SlateOutlinedButton("Choose default home", onClick = onOpenHomePicker)
             }
 
             SpikeCard("Onyx EPD Controller Probe") {
@@ -192,7 +192,7 @@ private fun DeviceSpikeScreen(
                         text = epdMethods.take(6).joinToString("\n"),
                         color = SlateColors.InkMuted,
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 10.sp
+                        fontSize = 12.sp
                     )
                 }
                 Spacer(Modifier.height(6.dp))
@@ -219,12 +219,12 @@ private fun DeviceSpikeScreen(
             }
 
             SpikeCard("Live Hardware KeyEvent Log") {
-                Text("Press Volume Up, Volume Down, or Left Key:", color = SlateColors.InkMuted, fontSize = 11.sp)
+                Text("Press Volume Up, Volume Down, or Left Key:", color = SlateColors.InkMuted, fontSize = 12.sp)
                 if (keyEvents.isEmpty()) {
-                    Text("(no keys received yet)", color = SlateColors.InkMuted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                    Text("(no keys received yet)", color = SlateColors.InkMuted, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
                 } else {
                     keyEvents.forEach { line ->
-                        Text(line, color = SlateColors.Ink, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace)
+                        Text(line, color = SlateColors.Ink, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
                     }
                 }
             }
@@ -237,12 +237,11 @@ private fun SpikeCard(title: String, content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.5.dp, SlateColors.Ink)
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(title, color = SlateColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
+        Text(title, color = SlateColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(SlateColors.RuleSoft))
         content()
     }
 }

@@ -78,7 +78,7 @@ fun ThumbZone(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Long-press any app in A–Z to add it to ★, or pick them now.",
+                            text = "Long-press an app in A–Z to add it here.",
                             color = SlateColors.InkMuted,
                             fontSize = 13.sp
                         )
@@ -119,7 +119,7 @@ fun ThumbZone(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Apps you launch will appear here under ↺.",
+                            text = "Open an app to see it here.",
                             color = SlateColors.InkMuted,
                             fontSize = 13.sp
                         )
@@ -164,8 +164,8 @@ fun ThumbZone(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
-                    .background(SlateColors.Ink, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .background(SlateColors.Ink, RoundedCornerShape(2.dp))
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Text(
@@ -193,8 +193,8 @@ private fun AppListColumn(
     onLaunchApp: (AppEntry) -> Unit,
     onLongPressApp: (AppEntry) -> Unit
 ) {
-    val rowHeight = (listFontSizeSp * 2.9f).dp.coerceAtLeast(48.dp)
-    val badgeSize = (listFontSizeSp * 1.7f).dp.coerceIn(28.dp, 42.dp)
+    val rowHeight = (listFontSizeSp * 3f).dp.coerceAtLeast(48.dp)
+    val badgeSize = (listFontSizeSp * 1.6f).dp.coerceIn(28.dp, 42.dp)
 
     LazyColumn(
         modifier = Modifier
@@ -214,7 +214,7 @@ private fun AppListColumn(
                         onClick = { onLaunchApp(app) },
                         onLongClick = { onLongPressApp(app) }
                     )
-                    .padding(horizontal = 14.dp),
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (showAppIcons) {
@@ -224,13 +224,13 @@ private fun AppListColumn(
                         badgeSize = badgeSize,
                         onDarkBackground = focused
                     )
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(12.dp))
                 }
                 Text(
                     text = app.label,
                     color = if (focused) SlateColors.Paper else SlateColors.Ink,
                     fontSize = listFontSizeSp.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -245,7 +245,7 @@ private fun AppListColumn(
                 }
             }
             if (idx < apps.lastIndex) {
-                Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
+                Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(0.5.dp).background(SlateColors.RuleSoft))
             }
         }
     }

@@ -2,6 +2,7 @@ package com.slatelauncher.ui.theme
 
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -18,8 +19,8 @@ import androidx.compose.ui.node.DrawModifierNode
 object SlateColors {
     val Paper = Color(0xFFFFFFFF)
     val Ink = Color(0xFF000000)
-    val InkMuted = Color(0xFF4A4A4A)
-    val RuleSoft = Color(0xFFB5B3AA)
+    val InkMuted = Color(0xFF383838)
+    val RuleSoft = Color(0xFF888888)
 }
 
 /**
@@ -41,6 +42,7 @@ object NoIndication : IndicationNodeFactory {
 fun SlateTheme(content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalIndication provides NoIndication,
+        LocalOverscrollFactory provides null,
         content = content
     )
 }
