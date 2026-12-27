@@ -22,7 +22,6 @@ data class LauncherSettings(
     val ignoreLeadingThe: Boolean = true,
     val releaseVolumeOnAudio: Boolean = true,
     val pinnedPackages: List<String> = emptyList(),
-    val covers: Map<String, List<String>> = emptyMap(),
     val recentPackages: List<String> = emptyList(),
     val lastReadingPackage: String? = null,
     val tasks: List<QuickTask> = defaultTasks()
@@ -42,7 +41,6 @@ class LauncherPrefs(private val context: Context) {
         val IGNORE_LEADING_THE = booleanPreferencesKey("ignore_leading_the")
         val RELEASE_VOLUME_ON_AUDIO = booleanPreferencesKey("release_volume_on_audio")
         val PINNED_PACKAGES = stringPreferencesKey("pinned_packages")
-        val COVERS = stringPreferencesKey("covers")
         val RECENT_PACKAGES = stringPreferencesKey("recent_packages")
         val LAST_READING_PACKAGE = stringPreferencesKey("last_reading_package")
         val TASKS = stringPreferencesKey("tasks")
@@ -55,7 +53,6 @@ class LauncherPrefs(private val context: Context) {
             ignoreLeadingThe = prefs[Keys.IGNORE_LEADING_THE] ?: true,
             releaseVolumeOnAudio = prefs[Keys.RELEASE_VOLUME_ON_AUDIO] ?: true,
             pinnedPackages = decodeList(prefs[Keys.PINNED_PACKAGES]),
-            covers = decodeCovers(prefs[Keys.COVERS]),
             recentPackages = decodeList(prefs[Keys.RECENT_PACKAGES]),
             lastReadingPackage = prefs[Keys.LAST_READING_PACKAGE],
             tasks = prefs[Keys.TASKS]?.let(::decodeTasks) ?: LauncherSettings.defaultTasks()
@@ -78,28 +75,23 @@ class LauncherPrefs(private val context: Context) {
         context.slateDataStore.edit { it[Keys.RELEASE_VOLUME_ON_AUDIO] = enabled }
     }
 
-    suspend fun setPinnedPackages(packages: List<String>) {
-        context.slateDataStore.edit { it[Keys.PINNED_PACKAGES] = encodeList(packages) }
-    }
-
-    suspend fun togglePin(packageName: String) {
+    /**
+     * Toggles [packageName] in favorites. Returns true if added, false if removed.
+     */
+    suspend fun togglePin(packageName: String): Boolean {
+        var added = false
         context.slateDataStore.edit { prefs ->
             val current = decodeList(prefs[Keys.PINNED_PACKAGES]).toMutableList()
             if (packageName in current) {
                 current.remove(packageName)
-            } else if (current.size < 6) {
+                added = false
+            } else {
                 current.add(packageName)
+                added = true
             }
             prefs[Keys.PINNED_PACKAGES] = encodeList(current)
         }
-    }
-
-    suspend fun setCover(primaryPackage: String, memberPackages: List<String>) {
-        context.slateDataStore.edit { prefs ->
-            val map = decodeCovers(prefs[Keys.COVERS]).toMutableMap()
-            if (memberPackages.isEmpty()) map.remove(primaryPackage) else map[primaryPackage] = memberPackages
-            prefs[Keys.COVERS] = encodeCovers(map)
-        }
+        return added
     }
 
     suspend fun recordLaunch(packageName: String, isReadingApp: Boolean) {
@@ -123,22 +115,6 @@ class LauncherPrefs(private val context: Context) {
     private fun encodeList(list: List<String>): String = list.joinToString("\n")
     private fun decodeList(raw: String?): List<String> =
         raw?.split("\n")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
-
-    private fun encodeCovers(map: Map<String, List<String>>): String =
-        map.entries.joinToString("\n") { (k, v) -> "$k=${v.joinToString(",")}" }
-
-    private fun decodeCovers(raw: String?): Map<String, List<String>> {
-        if (raw.isNullOrBlank()) return emptyMap()
-        return buildMap {
-            for (line in raw.split("\n")) {
-                val parts = line.split("=", limit = 2)
-                if (parts.size == 2 && parts[0].isNotBlank()) {
-                    val members = parts[1].split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                    if (members.isNotEmpty()) put(parts[0].trim(), members)
-                }
-            }
-        }
-    }
 
     private fun encodeTasks(tasks: List<QuickTask>): String =
         tasks.joinToString("\n") { "${it.id}|${if (it.done) 1 else 0}|${it.title.replace("\n", " ")}" }

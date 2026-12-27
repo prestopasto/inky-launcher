@@ -1,8 +1,10 @@
 package com.slatelauncher.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +15,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
@@ -25,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,42 +88,80 @@ private fun DockCell(
 }
 
 sealed interface LauncherModal {
-    data class Cover(val primaryApp: AppEntry, val members: List<AppEntry>) : LauncherModal
     data object Search : LauncherModal
     data object Recent : LauncherModal
     data object Settings : LauncherModal
+    data object Favorites : LauncherModal
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ModalSheetOverlay(
     modal: LauncherModal,
     allApps: List<AppEntry>,
     recentApps: List<AppEntry>,
+    favoritePackages: Set<String>,
     settings: LauncherSettings,
     onDismiss: () -> Unit,
     onLaunchApp: (AppEntry) -> Unit,
+    onToggleFavorite: (AppEntry) -> Unit,
+    onOpenFavoritesPicker: () -> Unit,
     onToggleInstalledOnly: (Boolean) -> Unit,
     onToggleLeftHanded: (Boolean) -> Unit,
     onToggleVolumeAudioRelease: (Boolean) -> Unit,
     onOpenDeviceSpike: () -> Unit,
     onOpenDefaultHomePicker: () -> Unit,
-    onOpenSystemSettings: () -> Unit,
+    onOpenSlateSettings: () -> Unit,
     onFullRefresh: () -> Unit
 ) {
+    val haptics = LocalHapticFeedback.current
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(SlateColors.Paper)
+            .systemBarsPadding()
     ) {
         when (modal) {
-            is LauncherModal.Cover -> {
-                ModalHeader("${modal.primaryApp.label} Cover", onDismiss)
-                Column(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.Bottom
-                ) {
-                    modal.members.forEach { app ->
-                        ModalAppRow(app.label, "Launch") { onLaunchApp(app) }
+            is LauncherModal.Favorites -> {
+                ModalHeader("Favorites (${favoritePackages.size})", onDismiss)
+                Text(
+                    text = "Tap apps to add or remove from ★ (sorted alphabetically).",
+                    color = SlateColors.InkMuted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                )
+                Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
+                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    items(allApps, key = { it.componentKey }) { app ->
+                        val isFav = app.packageName in favoritePackages
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .background(if (isFav) SlateColors.Ink else SlateColors.Paper)
+                                .clickable { onToggleFavorite(app) }
+                                .padding(horizontal = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = app.label,
+                                color = if (isFav) SlateColors.Paper else SlateColors.Ink,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = if (isFav) "★" else "☆",
+                                color = if (isFav) SlateColors.Paper else SlateColors.InkMuted,
+                                fontSize = 16.sp,
+                                modifier = Modifier.padding(start = 10.dp)
+                            )
+                        }
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
                     }
                 }
             }
@@ -133,7 +178,9 @@ fun ModalSheetOverlay(
                         }
                     } else {
                         recentApps.forEach { app ->
-                            ModalAppRow(app.label, "Recent") { onLaunchApp(app) }
+                            ModalAppRow(app.label, if (app.packageName in favoritePackages) "★" else "Recent") {
+                                onLaunchApp(app)
+                            }
                         }
                     }
                 }
@@ -151,7 +198,7 @@ fun ModalSheetOverlay(
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     if (query.isEmpty()) {
-                        Text("Type an app name…", color = SlateColors.InkMuted, fontSize = 15.sp)
+                        Text("Type an app name… (long-press to ★)", color = SlateColors.InkMuted, fontSize = 14.sp)
                     }
                     BasicTextField(
                         value = query,
@@ -165,13 +212,44 @@ fun ModalSheetOverlay(
 
                 val matches = remember(query, allApps) {
                     val trimmed = query.trim()
-                    if (trimmed.isEmpty()) allApps.take(6)
-                    else allApps.filter { it.label.contains(trimmed, ignoreCase = true) }.take(7)
+                    if (trimmed.isEmpty()) allApps.take(7)
+                    else allApps.filter { it.label.contains(trimmed, ignoreCase = true) }.take(8)
                 }
 
                 Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     matches.forEach { app ->
-                        ModalAppRow(app.label, app.bucketKey) { onLaunchApp(app) }
+                        val isFav = app.packageName in favoritePackages
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .combinedClickable(
+                                    onClick = { onLaunchApp(app) },
+                                    onLongClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        onToggleFavorite(app)
+                                    }
+                                )
+                                .padding(horizontal = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = app.label,
+                                color = SlateColors.Ink,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = if (isFav) "★" else app.bucketKey,
+                                color = if (isFav) SlateColors.Ink else SlateColors.InkMuted,
+                                fontSize = if (isFav) 15.sp else 12.sp
+                            )
+                        }
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
                     }
                     Spacer(Modifier.weight(1f))
                     Box(Modifier.fillMaxWidth().height(1.5.dp).background(SlateColors.Ink))
@@ -181,8 +259,8 @@ fun ModalSheetOverlay(
                             .padding(10.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        SlateOutlinedButton("Launcher Settings", onClick = { onOpenSystemSettings() })
-                        SlateOutlinedButton("Device Spike", onClick = onOpenDeviceSpike)
+                        SlateOutlinedButton("Favorites", onClick = onOpenFavoritesPicker)
+                        SlateOutlinedButton("Settings", onClick = onOpenSlateSettings)
                         SlateOutlinedButton("GC16", onClick = onFullRefresh)
                     }
                 }
@@ -222,9 +300,9 @@ fun ModalSheetOverlay(
                         fontSize = 12.sp
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SlateOutlinedButton("Favorites", onClick = onOpenFavoritesPicker)
                         SlateOutlinedButton("Default Home", onClick = onOpenDefaultHomePicker)
                         SlateOutlinedButton("Device Spike", onClick = onOpenDeviceSpike)
-                        SlateOutlinedButton("GC16 Refresh", onClick = onFullRefresh)
                     }
                 }
             }

@@ -16,6 +16,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -78,6 +79,8 @@ class MainActivity : ComponentActivity() {
     private var activeLetterKey by mutableStateOf<String?>(null)
     private var focusIndex by mutableIntStateOf(HardwareFocusController.IDLE_FOCUS)
     private var activeModal by mutableStateOf<LauncherModal?>(null)
+    private var statusBanner by mutableStateOf<String?>(null)
+    private val clearBannerRunnable = Runnable { statusBanner = null }
     private var nowTime by mutableStateOf(LocalDateTime.now())
     private var calendarState by mutableStateOf<CalendarState>(CalendarState.PermissionMissing)
     private var isAudioPlaying by mutableStateOf(false)
@@ -121,6 +124,18 @@ class MainActivity : ComponentActivity() {
             }
         }
         bindComposeHosts()
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when {
+                    activeModal != null -> closeModal()
+                    activeLetterKey != null -> {
+                        activeLetterKey = null
+                        focusIndex = HardwareFocusController.IDLE_FOCUS
+                    }
+                }
+            }
+        })
     }
 
     override fun onStart() {
@@ -247,24 +262,26 @@ class MainActivity : ComponentActivity() {
         slateLayout.leftHanded = leftHanded
     }
 
-    private fun resolvePinnedApps(allApps: List<AppEntry>, settings: LauncherSettings): List<AppEntry> {
-        val byPkg = allApps.associateBy { it.packageName }
-        val configured = settings.pinnedPackages.mapNotNull { byPkg[it] }
-        if (configured.isNotEmpty()) return configured.take(6)
+    private fun resolveFavoriteApps(allApps: List<AppEntry>, settings: LauncherSettings): List<AppEntry> {
+        val favoriteSet = settings.pinnedPackages.toSet()
+        if (favoriteSet.isEmpty()) return emptyList()
+        return allApps
+            .filter { it.packageName in favoriteSet }
+            .distinctBy { it.componentKey }
+            .sortedWith(compareBy<AppEntry> { it.bucketKey == "#" }.thenBy { it.sortKey }.thenBy { it.label })
+    }
 
-        // Sensible Day-1 fallback pins from installed apps
-        val preferred = listOf(
-            "com.amazon.kindle",
-            "org.koreader.launcher",
-            "com.overdrive.mobile.android.libby",
-            "md.obsidian",
-            "au.com.shiftyjelly.pocketcasts",
-            "com.readwise.reader",
-            "info.plateaukao.einkbro",
-            "org.thoughtcrime.securesms"
-        ).mapNotNull { byPkg[it] }
+    private fun showBanner(message: String) {
+        mainHandler.removeCallbacks(clearBannerRunnable)
+        statusBanner = message
+        mainHandler.postDelayed(clearBannerRunnable, 1800L)
+    }
 
-        return (preferred + allApps).distinctBy { it.componentKey }.take(6)
+    private fun toggleFavorite(entry: AppEntry) {
+        lifecycleScope.launch {
+            val added = launcherPrefs.togglePin(entry.packageName)
+            showBanner(if (added) "★ Added ${entry.label} to favorites" else "Removed ${entry.label} from favorites")
+        }
     }
 
     private fun launchEntry(entry: AppEntry) {
@@ -329,27 +346,20 @@ class MainActivity : ComponentActivity() {
             SlateTheme {
                 val allApps by appRepository.apps.collectAsState()
                 val settings by settingsFlow.collectAsState()
-                val pinned = resolvePinnedApps(allApps, settings)
+                val favorites = resolveFavoriteApps(allApps, settings)
+                val favoritePackages = settings.pinnedPackages.toSet()
                 val letterApps = activeLetterKey?.let { key -> allApps.filter { it.bucketKey == key } }.orEmpty()
 
                 ThumbZone(
                     activeLetterKey = activeLetterKey,
-                    pinnedApps = pinned,
-                    covers = settings.covers,
+                    favoriteApps = favorites,
+                    favoritePackages = favoritePackages,
                     letterApps = letterApps,
                     focusIndex = focusIndex,
+                    statusBanner = statusBanner,
                     onLaunchApp = ::launchEntry,
-                    onOpenCover = { primary ->
-                        val byPkg = allApps.associateBy { it.packageName }
-                        val members = settings.covers[primary.packageName].orEmpty().mapNotNull { byPkg[it] }
-                        if (members.isNotEmpty()) {
-                            activeModal = LauncherModal.Cover(primary, listOf(primary) + members.filter { it.packageName != primary.packageName })
-                            modalOverlayView.visibility = View.VISIBLE
-                        }
-                    },
-                    onTogglePin = { entry ->
-                        lifecycleScope.launch { launcherPrefs.togglePin(entry.packageName) }
-                    }
+                    onToggleFavorite = ::toggleFavorite,
+                    onOpenFavoritesPicker = { toggleModal(LauncherModal.Favorites) }
                 )
             }
         }
@@ -398,17 +408,24 @@ class MainActivity : ComponentActivity() {
                 val settings by settingsFlow.collectAsState()
                 val byPkg = allApps.associateBy { it.packageName }
                 val recentApps = frozenRecentPackages.mapNotNull { byPkg[it] }
+                val favoritePackages = settings.pinnedPackages.toSet()
 
                 if (modal != null) {
                     ModalSheetOverlay(
                         modal = modal,
                         allApps = allApps,
                         recentApps = recentApps,
+                        favoritePackages = favoritePackages,
                         settings = settings,
                         onDismiss = { closeModal() },
                         onLaunchApp = { app ->
                             closeModal()
                             launchEntry(app)
+                        },
+                        onToggleFavorite = ::toggleFavorite,
+                        onOpenFavoritesPicker = {
+                            activeModal = LauncherModal.Favorites
+                            modalOverlayView.visibility = View.VISIBLE
                         },
                         onToggleInstalledOnly = { v -> lifecycleScope.launch { launcherPrefs.setInstalledOnlyRail(v) } },
                         onToggleLeftHanded = { v -> lifecycleScope.launch { launcherPrefs.setLeftHanded(v) } },
@@ -420,7 +437,7 @@ class MainActivity : ComponentActivity() {
                         onOpenDefaultHomePicker = {
                             startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
                         },
-                        onOpenSystemSettings = {
+                        onOpenSlateSettings = {
                             activeModal = LauncherModal.Settings
                         },
                         onFullRefresh = {
@@ -503,8 +520,8 @@ class MainActivity : ComponentActivity() {
         val settings = settingsFlow.value
         val key = activeLetterKey
         if (key == null) {
-            val pinned = resolvePinnedApps(allApps, settings)
-            focusIndex = HardwareFocusController.stepHome(focusIndex, pinned.size, delta)
+            val favorites = resolveFavoriteApps(allApps, settings)
+            focusIndex = HardwareFocusController.stepHome(focusIndex, favorites.size, delta)
         } else {
             val populated = allApps.map { it.bucketKey }.toSet()
             val result = HardwareFocusController.stepLetter(
@@ -524,7 +541,7 @@ class MainActivity : ComponentActivity() {
         val allApps = appRepository.apps.value
         val settings = settingsFlow.value
         val target = if (activeLetterKey == null) {
-            resolvePinnedApps(allApps, settings).getOrNull(focusIndex)
+            resolveFavoriteApps(allApps, settings).getOrNull(focusIndex)
         } else {
             allApps.filter { it.bucketKey == activeLetterKey }.getOrNull(focusIndex)
         }
