@@ -49,7 +49,6 @@ import com.slatelauncher.domain.WidgetSlot
 import com.slatelauncher.ui.theme.SlateColors
 
 sealed interface LauncherModal {
-    data object Search : LauncherModal
     data object Settings : LauncherModal
     data object Favorites : LauncherModal
     data object IconPacks : LauncherModal
@@ -67,7 +66,6 @@ fun ModalSheetOverlay(
     availableAndroidWidgets: List<AvailableAndroidWidget>,
     settings: LauncherSettings,
     onDismiss: () -> Unit,
-    onLaunchApp: (AppEntry) -> Unit,
     onToggleFavorite: (AppEntry) -> Unit,
     onOpenFavoritesPicker: () -> Unit,
     onOpenIconPackPicker: () -> Unit,
@@ -79,8 +77,6 @@ fun ModalSheetOverlay(
     onRemoveWidgetSlot: (WidgetSlot) -> Unit,
     onMoveWidgetSlot: (String, Int) -> Unit,
     onCycleWidgetRenderMode: (Int) -> Unit,
-    onOpenSearch: () -> Unit,
-    onOpenQuickNote: () -> Unit,
     onToggleInstalledOnly: (Boolean) -> Unit,
     onToggleLeftHanded: (Boolean) -> Unit,
     onToggleVolumeAudioRelease: (Boolean) -> Unit,
@@ -88,11 +84,8 @@ fun ModalSheetOverlay(
     onChangeFontSizeSp: (Int) -> Unit,
     onOpenDeviceSpike: () -> Unit,
     onOpenDefaultHomePicker: () -> Unit,
-    onOpenSlateSettings: () -> Unit,
     onFullRefresh: () -> Unit
 ) {
-    val haptics = LocalHapticFeedback.current
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -318,91 +311,6 @@ fun ModalSheetOverlay(
                 }
             }
 
-            is LauncherModal.Search -> {
-                var query by remember { mutableStateOf("") }
-                ModalHeader("Search Apps", onDismiss)
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                        .border(1.dp, SlateColors.Ink, RoundedCornerShape(2.dp))
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
-                ) {
-                    if (query.isEmpty()) {
-                        Text("App name · Long-press to favorite", color = SlateColors.InkMuted, fontSize = 14.sp)
-                    }
-                    BasicTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        singleLine = true,
-                        cursorBrush = SolidColor(SlateColors.Ink),
-                        textStyle = TextStyle(color = SlateColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                val matches = remember(query, allApps) {
-                    val trimmed = query.trim()
-                    if (trimmed.isEmpty()) allApps.take(8)
-                    else allApps.filter { it.label.contains(trimmed, ignoreCase = true) }.take(10)
-                }
-
-                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    if (matches.isEmpty()) {
-                        item { Text("No matching apps", Modifier.padding(16.dp), color = SlateColors.InkMuted) }
-                    }
-                    items(matches, key = { it.componentKey }) { app ->
-                        val isFav = app.packageName in favoritePackages
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(54.dp)
-                                .combinedClickable(
-                                    onClick = { onLaunchApp(app) },
-                                    onLongClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        onToggleFavorite(app)
-                                    }
-                                )
-                                .padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (settings.showAppIcons) {
-                                AppIconBadge(entry = app, iconPackPackage = settings.iconPackPackage)
-                                Spacer(Modifier.width(12.dp))
-                            }
-                            Text(
-                                text = app.label,
-                                color = SlateColors.Ink,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = if (isFav) "★" else app.bucketKey,
-                                color = if (isFav) SlateColors.Ink else SlateColors.InkMuted,
-                                fontSize = if (isFav) 16.sp else 12.sp
-                            )
-                        }
-                        Box(Modifier.fillMaxWidth().height(0.5.dp).background(SlateColors.RuleSoft))
-                    }
-                }
-                Box(Modifier.fillMaxWidth().height(1.5.dp).background(SlateColors.Ink))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    SlateOutlinedButton("Favorites", onClick = onOpenFavoritesPicker)
-                    SlateOutlinedButton("Settings", onClick = onOpenSlateSettings)
-                    SlateOutlinedButton("GC16", onClick = onFullRefresh)
-                }
-            }
-
             is LauncherModal.Settings -> {
                 val activePackLabel = availableIconPacks
                     .firstOrNull { it.packageName == settings.iconPackPackage }
@@ -421,8 +329,6 @@ fun ModalSheetOverlay(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SlateOutlinedButton("Widgets", onClick = onOpenWidgetManager)
                         SlateOutlinedButton("Favorites", onClick = onOpenFavoritesPicker)
-                        SlateOutlinedButton("Search", onClick = onOpenSearch)
-                        SlateOutlinedButton("Note", onClick = onOpenQuickNote)
                     }
                     Box(Modifier.fillMaxWidth().height(0.5.dp).background(SlateColors.RuleSoft))
                     SettingToggleRow(

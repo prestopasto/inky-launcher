@@ -530,10 +530,6 @@ class MainActivity : ComponentActivity() {
                         availableAndroidWidgets = availableAndroidWidgets,
                         settings = settings,
                         onDismiss = { closeModal() },
-                        onLaunchApp = { app ->
-                            closeModal()
-                            launchEntry(app)
-                        },
                         onToggleFavorite = ::toggleFavorite,
                         onOpenFavoritesPicker = {
                             activeModal = LauncherModal.Favorites
@@ -582,14 +578,6 @@ class MainActivity : ComponentActivity() {
                         onCycleWidgetRenderMode = { appWidgetId ->
                             lifecycleScope.launch { launcherPrefs.cycleWidgetRenderMode(appWidgetId) }
                         },
-                        onOpenSearch = {
-                            activeModal = LauncherModal.Search
-                            modalOverlayView.visibility = View.VISIBLE
-                        },
-                        onOpenQuickNote = {
-                            closeModal()
-                            startActivity(Intent(this, QuickNoteActivity::class.java))
-                        },
                         onToggleInstalledOnly = { v -> lifecycleScope.launch { launcherPrefs.setInstalledOnlyRail(v) } },
                         onToggleLeftHanded = { v -> lifecycleScope.launch { launcherPrefs.setLeftHanded(v) } },
                         onToggleVolumeAudioRelease = { v -> lifecycleScope.launch { launcherPrefs.setReleaseVolumeOnAudio(v) } },
@@ -601,9 +589,6 @@ class MainActivity : ComponentActivity() {
                         },
                         onOpenDefaultHomePicker = {
                             startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
-                        },
-                        onOpenSlateSettings = {
-                            activeModal = LauncherModal.Settings
                         },
                         onFullRefresh = {
                             closeModal()
