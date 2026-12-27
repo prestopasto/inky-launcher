@@ -19,14 +19,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
+data class LoadedAppIcon(
+    val bitmap: ImageBitmap,
+    val fromIconPack: Boolean
+)
+
 /**
  * In-memory app icon loader & cache tuned for monochrome E Ink Carta.
- * Decodes icons asynchronously off the UI thread so live rail scrubbing stays instant.
+ *
+ * When an icon pack is active, icons provided by the pack are rendered crisp & unmodified;
+ * unthemed fallback apps receive our high-contrast monochrome filter so they blend seamlessly.
  */
 object AppIconCache {
-    private val cache = ConcurrentHashMap<String, ImageBitmap>()
+    private val cache = ConcurrentHashMap<String, LoadedAppIcon>()
 
-    /** High-contrast monochrome filter so pastel/colorful Android icons read sharply on Carta. */
+    /** High-contrast monochrome filter for unthemed/system icons on Carta. */
     val einkMonochromeFilter: ColorFilter = run {
         val sat = ColorMatrix().apply { setToSaturation(0f) }
         val c = 1.25f
@@ -43,32 +50,59 @@ object AppIconCache {
         ColorFilter.colorMatrix(sat)
     }
 
-    fun peek(key: String): ImageBitmap? = cache[key]
+    private fun cacheKey(entry: AppEntry, iconPackPackage: String?): String =
+        "${iconPackPackage ?: "system"}:${entry.componentKey}"
 
-    suspend fun load(context: Context, entry: AppEntry, sizePx: Int = 96): ImageBitmap? {
-        cache[entry.componentKey]?.let { return it }
+    fun peek(entry: AppEntry, iconPackPackage: String?): LoadedAppIcon? =
+        cache[cacheKey(entry, iconPackPackage)]
+
+    fun clear() {
+        cache.clear()
+    }
+
+    suspend fun load(
+        context: Context,
+        entry: AppEntry,
+        iconPackPackage: String?,
+        sizePx: Int = 96
+    ): LoadedAppIcon? {
+        val key = cacheKey(entry, iconPackPackage)
+        cache[key]?.let { return it }
+
         return withContext(Dispatchers.IO) {
             runCatching {
-                val pm = context.packageManager
-                val drawable: Drawable = pm.getApplicationIcon(entry.packageName)
+                val packDrawable: Drawable? = IconPackManager
+                    .getLoadedPack(context, iconPackPackage)
+                    ?.loadDrawable(entry)
+
+                val fromPack = packDrawable != null
+                val drawable: Drawable = packDrawable
+                    ?: context.packageManager.getApplicationIcon(entry.packageName)
+
                 val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
                 val canvas = Canvas(bitmap)
                 drawable.setBounds(0, 0, sizePx, sizePx)
                 drawable.draw(canvas)
-                bitmap.asImageBitmap().also { cache[entry.componentKey] = it }
+
+                LoadedAppIcon(
+                    bitmap = bitmap.asImageBitmap(),
+                    fromIconPack = fromPack
+                ).also { cache[key] = it }
             }.getOrNull()
         }
     }
 }
 
 @Composable
-fun rememberAppIcon(entry: AppEntry): ImageBitmap? {
+fun rememberAppIcon(entry: AppEntry, iconPackPackage: String?): LoadedAppIcon? {
     val context = LocalContext.current
-    var bitmap by remember(entry.componentKey) { mutableStateOf(AppIconCache.peek(entry.componentKey)) }
-    LaunchedEffect(entry.componentKey) {
-        if (bitmap == null) {
-            bitmap = AppIconCache.load(context, entry)
+    var icon by remember(entry.componentKey, iconPackPackage) {
+        mutableStateOf(AppIconCache.peek(entry, iconPackPackage))
+    }
+    LaunchedEffect(entry.componentKey, iconPackPackage) {
+        if (icon == null) {
+            icon = AppIconCache.load(context, entry, iconPackPackage)
         }
     }
-    return bitmap
+    return icon
 }

@@ -28,9 +28,12 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.slatelauncher.data.AppEntry
+import com.slatelauncher.data.AppIconCache
 import com.slatelauncher.data.AppRepository
 import com.slatelauncher.data.CalendarRepository
 import com.slatelauncher.data.CalendarState
+import com.slatelauncher.data.IconPackInfo
+import com.slatelauncher.data.IconPackManager
 import com.slatelauncher.data.LauncherPrefs
 import com.slatelauncher.data.LauncherSettings
 import com.slatelauncher.domain.HardwareFocusController
@@ -85,6 +88,7 @@ class MainActivity : ComponentActivity() {
     private var isAudioPlaying by mutableStateOf(false)
     private val settingsFlow = MutableStateFlow(LauncherSettings())
     private var frozenRecentPackages by mutableStateOf<List<String>>(emptyList())
+    private var availableIconPacks by mutableStateOf<List<IconPackInfo>>(emptyList())
 
     private val calendarPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -145,6 +149,7 @@ class MainActivity : ComponentActivity() {
         nowTime = LocalDateTime.now()
         isAudioPlaying = audioManager.isMusicActive
         frozenRecentPackages = settingsFlow.value.recentPackages
+        availableIconPacks = IconPackManager.discoverIconPacks(applicationContext)
         refreshCalendar()
 
         if (!timeReceiverRegistered) {
@@ -350,6 +355,7 @@ class MainActivity : ComponentActivity() {
                     recentApps = recents,
                     favoritePackages = favoritePackages,
                     letterApps = letterApps,
+                    iconPackPackage = settings.iconPackPackage,
                     focusIndex = focusIndex,
                     statusBanner = statusBanner,
                     onLaunchApp = ::launchEntry,
@@ -390,6 +396,7 @@ class MainActivity : ComponentActivity() {
                         modal = modal,
                         allApps = allApps,
                         favoritePackages = favoritePackages,
+                        availableIconPacks = availableIconPacks,
                         settings = settings,
                         onDismiss = { closeModal() },
                         onLaunchApp = { app ->
@@ -400,6 +407,21 @@ class MainActivity : ComponentActivity() {
                         onOpenFavoritesPicker = {
                             activeModal = LauncherModal.Favorites
                             modalOverlayView.visibility = View.VISIBLE
+                        },
+                        onOpenIconPackPicker = {
+                            availableIconPacks = IconPackManager.discoverIconPacks(applicationContext)
+                            activeModal = LauncherModal.IconPacks
+                            modalOverlayView.visibility = View.VISIBLE
+                        },
+                        onSelectIconPack = { packPkg ->
+                            IconPackManager.invalidatePack()
+                            AppIconCache.clear()
+                            lifecycleScope.launch {
+                                launcherPrefs.setIconPackPackage(packPkg)
+                            }
+                            closeModal()
+                            val label = availableIconPacks.firstOrNull { it.packageName == packPkg }?.label ?: "System (Monochrome)"
+                            showBanner("Icon pack: $label")
                         },
                         onOpenSearch = {
                             activeModal = LauncherModal.Search

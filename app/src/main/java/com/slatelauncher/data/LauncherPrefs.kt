@@ -24,6 +24,7 @@ data class LauncherSettings(
     val pinnedPackages: List<String> = emptyList(),
     val recentPackages: List<String> = emptyList(),
     val lastReadingPackage: String? = null,
+    val iconPackPackage: String? = null,
     val tasks: List<QuickTask> = defaultTasks()
 ) {
     companion object {
@@ -43,6 +44,7 @@ class LauncherPrefs(private val context: Context) {
         val PINNED_PACKAGES = stringPreferencesKey("pinned_packages")
         val RECENT_PACKAGES = stringPreferencesKey("recent_packages")
         val LAST_READING_PACKAGE = stringPreferencesKey("last_reading_package")
+        val ICON_PACK_PACKAGE = stringPreferencesKey("icon_pack_package")
         val TASKS = stringPreferencesKey("tasks")
     }
 
@@ -55,6 +57,7 @@ class LauncherPrefs(private val context: Context) {
             pinnedPackages = decodeList(prefs[Keys.PINNED_PACKAGES]),
             recentPackages = decodeList(prefs[Keys.RECENT_PACKAGES]),
             lastReadingPackage = prefs[Keys.LAST_READING_PACKAGE],
+            iconPackPackage = prefs[Keys.ICON_PACK_PACKAGE]?.takeIf { it.isNotBlank() },
             tasks = prefs[Keys.TASKS]?.let(::decodeTasks) ?: LauncherSettings.defaultTasks()
         )
     }
@@ -73,6 +76,16 @@ class LauncherPrefs(private val context: Context) {
 
     suspend fun setReleaseVolumeOnAudio(enabled: Boolean) {
         context.slateDataStore.edit { it[Keys.RELEASE_VOLUME_ON_AUDIO] = enabled }
+    }
+
+    suspend fun setIconPackPackage(packageName: String?) {
+        context.slateDataStore.edit { prefs ->
+            if (packageName.isNullOrBlank()) {
+                prefs.remove(Keys.ICON_PACK_PACKAGE)
+            } else {
+                prefs[Keys.ICON_PACK_PACKAGE] = packageName
+            }
+        }
     }
 
     /**

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.slatelauncher.data.AppEntry
+import com.slatelauncher.data.IconPackInfo
 import com.slatelauncher.data.LauncherSettings
 import com.slatelauncher.ui.theme.SlateColors
 
@@ -44,6 +45,7 @@ sealed interface LauncherModal {
     data object Search : LauncherModal
     data object Settings : LauncherModal
     data object Favorites : LauncherModal
+    data object IconPacks : LauncherModal
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -52,11 +54,14 @@ fun ModalSheetOverlay(
     modal: LauncherModal,
     allApps: List<AppEntry>,
     favoritePackages: Set<String>,
+    availableIconPacks: List<IconPackInfo>,
     settings: LauncherSettings,
     onDismiss: () -> Unit,
     onLaunchApp: (AppEntry) -> Unit,
     onToggleFavorite: (AppEntry) -> Unit,
     onOpenFavoritesPicker: () -> Unit,
+    onOpenIconPackPicker: () -> Unit,
+    onSelectIconPack: (String?) -> Unit,
     onOpenSearch: () -> Unit,
     onOpenQuickNote: () -> Unit,
     onToggleInstalledOnly: (Boolean) -> Unit,
@@ -76,6 +81,37 @@ fun ModalSheetOverlay(
             .systemBarsPadding()
     ) {
         when (modal) {
+            is LauncherModal.IconPacks -> {
+                ModalHeader("Icon Pack", onDismiss)
+                Text(
+                    text = "Select an installed icon pack APK (ADW / Nova / Inkline format). Unthemed apps automatically use Slate's monochrome filter.",
+                    color = SlateColors.InkMuted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                )
+                Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
+                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    item(key = "system_default") {
+                        val selected = settings.iconPackPackage == null
+                        IconPackOptionRow(
+                            title = "System (Monochrome)",
+                            subtitle = "Built-in app icons with e-ink contrast boost",
+                            selected = selected,
+                            onClick = { onSelectIconPack(null) }
+                        )
+                    }
+                    items(availableIconPacks, key = { it.packageName }) { pack ->
+                        val selected = settings.iconPackPackage == pack.packageName
+                        IconPackOptionRow(
+                            title = pack.label,
+                            subtitle = pack.packageName,
+                            selected = selected,
+                            onClick = { onSelectIconPack(pack.packageName) }
+                        )
+                    }
+                }
+            }
+
             is LauncherModal.Favorites -> {
                 ModalHeader("Favorites (${favoritePackages.size})", onDismiss)
                 Text(
@@ -97,7 +133,7 @@ fun ModalSheetOverlay(
                                 .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            AppIconBadge(entry = app, onDarkBackground = isFav)
+                            AppIconBadge(entry = app, iconPackPackage = settings.iconPackPackage, onDarkBackground = isFav)
                             Spacer(Modifier.width(12.dp))
                             Text(
                                 text = app.label,
@@ -167,7 +203,7 @@ fun ModalSheetOverlay(
                                 .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            AppIconBadge(entry = app)
+                            AppIconBadge(entry = app, iconPackPackage = settings.iconPackPackage)
                             Spacer(Modifier.width(12.dp))
                             Text(
                                 text = app.label,
@@ -202,6 +238,11 @@ fun ModalSheetOverlay(
             }
 
             is LauncherModal.Settings -> {
+                val activePackLabel = availableIconPacks
+                    .firstOrNull { it.packageName == settings.iconPackPackage }
+                    ?.label
+                    ?: if (settings.iconPackPackage != null) settings.iconPackPackage else "System (Monochrome)"
+
                 ModalHeader("Slate Settings", onDismiss)
                 Column(
                     modifier = Modifier
@@ -216,6 +257,20 @@ fun ModalSheetOverlay(
                         SlateOutlinedButton("Quick Note", onClick = onOpenQuickNote)
                     }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenIconPackPicker() }
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text("Icon pack", color = SlateColors.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Text(activePackLabel, color = SlateColors.InkMuted, fontSize = 12.sp)
+                        }
+                        SlateOutlinedButton("Choose", onClick = onOpenIconPackPicker)
+                    }
                     SettingToggleRow(
                         title = "Installed-only rail",
                         subtitle = "Hide empty letters for taller touch targets",
@@ -299,4 +354,47 @@ private fun SettingToggleRow(
             )
         }
     }
+}
+
+@Composable
+private fun IconPackOptionRow(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(if (selected) SlateColors.Ink else SlateColors.Paper)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(
+                text = title,
+                color = if (selected) SlateColors.Paper else SlateColors.Ink,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                color = if (selected) SlateColors.Paper else SlateColors.InkMuted,
+                fontSize = 11.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Text(
+            text = if (selected) "✓" else "",
+            color = if (selected) SlateColors.Paper else SlateColors.Ink,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
 }

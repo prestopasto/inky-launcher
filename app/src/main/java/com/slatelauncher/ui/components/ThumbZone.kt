@@ -44,6 +44,7 @@ fun ThumbZone(
     recentApps: List<AppEntry>,
     favoritePackages: Set<String>,
     letterApps: List<AppEntry>,
+    iconPackPackage: String?,
     focusIndex: Int,
     statusBanner: String?,
     onLaunchApp: (AppEntry) -> Unit,
@@ -86,6 +87,7 @@ fun ThumbZone(
                     AppListColumn(
                         apps = favoriteApps,
                         favoritePackages = emptySet(),
+                        iconPackPackage = iconPackPackage,
                         focusIndex = focusIndex,
                         onLaunchApp = onLaunchApp,
                         onLongPressApp = { app ->
@@ -122,6 +124,7 @@ fun ThumbZone(
                     AppListColumn(
                         apps = recentApps,
                         favoritePackages = favoritePackages,
+                        iconPackPackage = iconPackPackage,
                         focusIndex = focusIndex,
                         onLaunchApp = onLaunchApp,
                         onLongPressApp = { app ->
@@ -136,6 +139,7 @@ fun ThumbZone(
                 AppListColumn(
                     apps = letterApps,
                     favoritePackages = favoritePackages,
+                    iconPackPackage = iconPackPackage,
                     focusIndex = focusIndex,
                     onLaunchApp = onLaunchApp,
                     onLongPressApp = { app ->
@@ -174,6 +178,7 @@ fun ThumbZone(
 private fun AppListColumn(
     apps: List<AppEntry>,
     favoritePackages: Set<String>,
+    iconPackPackage: String?,
     focusIndex: Int,
     onLaunchApp: (AppEntry) -> Unit,
     onLongPressApp: (AppEntry) -> Unit
@@ -199,7 +204,7 @@ private fun AppListColumn(
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AppIconBadge(entry = app, onDarkBackground = focused)
+                AppIconBadge(entry = app, iconPackPackage = iconPackPackage, onDarkBackground = focused)
                 Spacer(Modifier.width(14.dp))
                 Text(
                     text = app.label,
@@ -229,9 +234,10 @@ private fun AppListColumn(
 @Composable
 fun AppIconBadge(
     entry: AppEntry,
+    iconPackPackage: String? = null,
     onDarkBackground: Boolean = false
 ) {
-    val icon = rememberAppIcon(entry)
+    val loaded = rememberAppIcon(entry, iconPackPackage)
     val badgeShape = RoundedCornerShape(6.dp)
     Box(
         modifier = Modifier
@@ -243,12 +249,12 @@ fun AppIconBadge(
             ),
         contentAlignment = Alignment.Center
     ) {
-        if (icon != null) {
+        if (loaded != null) {
             Image(
-                bitmap = icon,
+                bitmap = loaded.bitmap,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                colorFilter = AppIconCache.einkMonochromeFilter,
+                colorFilter = if (loaded.fromIconPack) null else AppIconCache.einkMonochromeFilter,
                 modifier = Modifier.size(30.dp)
             )
         } else {
