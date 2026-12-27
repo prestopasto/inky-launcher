@@ -3,8 +3,12 @@ package com.slatelauncher.data
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.slatelauncher.domain.WidgetRenderMode
+import com.slatelauncher.domain.WidgetSlot
+import com.slatelauncher.domain.WidgetStackCodec
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -27,6 +31,7 @@ data class LauncherSettings(
     val recentPackages: List<String> = emptyList(),
     val lastReadingPackage: String? = null,
     val iconPackPackage: String? = null,
+    val widgetSlots: List<WidgetSlot> = WidgetStackCodec.defaultSlots(),
     val tasks: List<QuickTask> = defaultTasks()
 ) {
     companion object {
@@ -44,11 +49,12 @@ class LauncherPrefs(private val context: Context) {
         val IGNORE_LEADING_THE = booleanPreferencesKey("ignore_leading_the")
         val RELEASE_VOLUME_ON_AUDIO = booleanPreferencesKey("release_volume_on_audio")
         val SHOW_APP_ICONS = booleanPreferencesKey("show_app_icons")
-        val LIST_FONT_SIZE_SP = androidx.datastore.preferences.core.intPreferencesKey("list_font_size_sp")
+        val LIST_FONT_SIZE_SP = intPreferencesKey("list_font_size_sp")
         val PINNED_PACKAGES = stringPreferencesKey("pinned_packages")
         val RECENT_PACKAGES = stringPreferencesKey("recent_packages")
         val LAST_READING_PACKAGE = stringPreferencesKey("last_reading_package")
         val ICON_PACK_PACKAGE = stringPreferencesKey("icon_pack_package")
+        val WIDGET_SLOTS = stringPreferencesKey("widget_slots")
         val TASKS = stringPreferencesKey("tasks")
     }
 
@@ -64,6 +70,7 @@ class LauncherPrefs(private val context: Context) {
             recentPackages = decodeList(prefs[Keys.RECENT_PACKAGES]),
             lastReadingPackage = prefs[Keys.LAST_READING_PACKAGE],
             iconPackPackage = prefs[Keys.ICON_PACK_PACKAGE]?.takeIf { it.isNotBlank() },
+            widgetSlots = WidgetStackCodec.decode(prefs[Keys.WIDGET_SLOTS]),
             tasks = prefs[Keys.TASKS]?.let(::decodeTasks) ?: LauncherSettings.defaultTasks()
         )
     }
@@ -99,6 +106,47 @@ class LauncherPrefs(private val context: Context) {
             } else {
                 prefs[Keys.ICON_PACK_PACKAGE] = packageName
             }
+        }
+    }
+
+    suspend fun addWidgetSlot(slot: WidgetSlot) {
+        context.slateDataStore.edit { prefs ->
+            val current = WidgetStackCodec.decode(prefs[Keys.WIDGET_SLOTS]).toMutableList()
+            if (current.none { it.slotId == slot.slotId }) {
+                current.add(slot)
+                prefs[Keys.WIDGET_SLOTS] = WidgetStackCodec.encode(current)
+            }
+        }
+    }
+
+    suspend fun removeWidgetSlot(slotId: String) {
+        context.slateDataStore.edit { prefs ->
+            val current = WidgetStackCodec.decode(prefs[Keys.WIDGET_SLOTS]).filterNot { it.slotId == slotId }
+            prefs[Keys.WIDGET_SLOTS] = WidgetStackCodec.encode(current)
+        }
+    }
+
+    suspend fun moveWidgetSlot(slotId: String, delta: Int) {
+        context.slateDataStore.edit { prefs ->
+            val current = WidgetStackCodec.decode(prefs[Keys.WIDGET_SLOTS]).toMutableList()
+            val idx = current.indexOfFirst { it.slotId == slotId }
+            val target = idx + delta
+            if (idx >= 0 && target in current.indices) {
+                val item = current.removeAt(idx)
+                current.add(target, item)
+                prefs[Keys.WIDGET_SLOTS] = WidgetStackCodec.encode(current)
+            }
+        }
+    }
+
+    suspend fun cycleWidgetRenderMode(appWidgetId: Int) {
+        context.slateDataStore.edit { prefs ->
+            val updated = WidgetStackCodec.decode(prefs[Keys.WIDGET_SLOTS]).map { slot ->
+                if (slot is WidgetSlot.AppWidget && slot.appWidgetId == appWidgetId) {
+                    slot.copy(renderMode = slot.renderMode.next())
+                } else slot
+            }
+            prefs[Keys.WIDGET_SLOTS] = WidgetStackCodec.encode(updated)
         }
     }
 

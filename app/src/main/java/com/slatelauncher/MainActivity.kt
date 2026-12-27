@@ -1,6 +1,8 @@
 package com.slatelauncher
 
 import android.Manifest
+import android.app.Activity
+import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -27,17 +29,22 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
+import com.slatelauncher.data.AndroidWidgetHostController
 import com.slatelauncher.data.AppEntry
 import com.slatelauncher.data.AppIconCache
 import com.slatelauncher.data.AppRepository
+import com.slatelauncher.data.AvailableAndroidWidget
 import com.slatelauncher.data.CalendarRepository
 import com.slatelauncher.data.CalendarState
 import com.slatelauncher.data.IconPackInfo
 import com.slatelauncher.data.IconPackManager
 import com.slatelauncher.data.LauncherPrefs
 import com.slatelauncher.data.LauncherSettings
+import com.slatelauncher.domain.BuiltInWidgetKind
 import com.slatelauncher.domain.HardwareFocusController
 import com.slatelauncher.domain.RailResolver
+import com.slatelauncher.domain.WidgetRenderMode
+import com.slatelauncher.domain.WidgetSlot
 import com.slatelauncher.eink.EpdRefreshController
 import com.slatelauncher.eink.OnyxEpdRefreshController
 import com.slatelauncher.ui.components.LauncherModal
@@ -45,7 +52,6 @@ import com.slatelauncher.ui.components.ModalSheetOverlay
 import com.slatelauncher.ui.components.ThumbRail
 import com.slatelauncher.ui.components.ThumbZone
 import com.slatelauncher.ui.components.WidgetDeck
-import com.slatelauncher.ui.components.WidgetTab
 import com.slatelauncher.ui.theme.SlateTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -63,6 +69,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var launcherPrefs: LauncherPrefs
     private lateinit var calendarRepository: CalendarRepository
     private lateinit var audioManager: AudioManager
+    private lateinit var widgetHostController: AndroidWidgetHostController
     private val epdController: EpdRefreshController = OnyxEpdRefreshController()
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -77,7 +84,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var flashOverlayView: View
 
     // Reactive UI state
-    private var activeWidgetTab by mutableStateOf(WidgetTab.TODAY)
+    private var activeWidgetIndex by mutableIntStateOf(0)
     private var activeRailKey by mutableStateOf(RailResolver.HOME_KEY)
     private var focusIndex by mutableIntStateOf(HardwareFocusController.IDLE_FOCUS)
     private var activeModal by mutableStateOf<LauncherModal?>(null)
@@ -89,10 +96,29 @@ class MainActivity : ComponentActivity() {
     private val settingsFlow = MutableStateFlow(LauncherSettings())
     private var frozenRecentPackages by mutableStateOf<List<String>>(emptyList())
     private var availableIconPacks by mutableStateOf<List<IconPackInfo>>(emptyList())
+    private var availableAndroidWidgets by mutableStateOf<List<AvailableAndroidWidget>>(emptyList())
+
+    private data class PendingWidgetBind(
+        val appWidgetId: Int,
+        val widget: AvailableAndroidWidget
+    )
+    private var pendingWidgetBind: PendingWidgetBind? = null
 
     private val calendarPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { refreshCalendar() }
+
+    private val bindWidgetLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val pending = pendingWidgetBind ?: return@registerForActivityResult
+        if (result.resultCode == Activity.RESULT_OK) {
+            continueAfterWidgetBind(pending)
+        } else {
+            widgetHostController.deleteWidgetId(pending.appWidgetId)
+            pendingWidgetBind = null
+        }
+    }
 
     private val timeTickReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -110,6 +136,7 @@ class MainActivity : ComponentActivity() {
         launcherPrefs = LauncherPrefs(applicationContext)
         calendarRepository = CalendarRepository(applicationContext)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        widgetHostController = AndroidWidgetHostController(applicationContext)
 
         buildMultiViewLayout()
         setContentView(rootContainer)
@@ -150,6 +177,7 @@ class MainActivity : ComponentActivity() {
         isAudioPlaying = audioManager.isMusicActive
         frozenRecentPackages = settingsFlow.value.recentPackages
         availableIconPacks = IconPackManager.discoverIconPacks(applicationContext)
+        widgetHostController.startListening()
         refreshCalendar()
 
         if (!timeReceiverRegistered) {
@@ -165,14 +193,102 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        widgetHostController.stopListening()
         if (timeReceiverRegistered) {
             unregisterReceiver(timeTickReceiver)
             timeReceiverRegistered = false
         }
-        // Reset to ★ in onStop so returning Home paints cleanly once
-        activeRailKey = RailResolver.HOME_KEY
-        focusIndex = HardwareFocusController.IDLE_FOCUS
-        activeModal = null
+        // Keep pending widget bind/configure intact while external picker/config activity is open
+        if (pendingWidgetBind == null) {
+            activeRailKey = RailResolver.HOME_KEY
+            focusIndex = HardwareFocusController.IDLE_FOCUS
+            activeModal = null
+        }
+    }
+
+    @Deprecated("Required by AppWidgetHost.startAppWidgetConfigureActivityForResult")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_CONFIGURE_WIDGET) {
+            val pending = pendingWidgetBind ?: return
+            pendingWidgetBind = null
+            if (resultCode == Activity.RESULT_OK) {
+                commitBoundWidget(pending)
+            } else {
+                widgetHostController.deleteWidgetId(pending.appWidgetId)
+            }
+        }
+    }
+
+    private fun startAddAndroidWidget(widget: AvailableAndroidWidget) {
+        val appWidgetId = widgetHostController.allocateWidgetId()
+        val pending = PendingWidgetBind(appWidgetId, widget)
+        pendingWidgetBind = pending
+
+        if (widgetHostController.tryBindDirectly(appWidgetId, widget.providerInfo)) {
+            continueAfterWidgetBind(pending)
+        } else {
+            val bindIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND).apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, widget.providerInfo.provider)
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, widget.providerInfo.profile)
+            }
+            bindWidgetLauncher.launch(bindIntent)
+        }
+    }
+
+    private fun continueAfterWidgetBind(pending: PendingWidgetBind) {
+        val info = widgetHostController.getBoundInfo(pending.appWidgetId) ?: pending.widget.providerInfo
+        if (info.configure != null) {
+            runCatching {
+                widgetHostController.appWidgetHost.startAppWidgetConfigureActivityForResult(
+                    this,
+                    pending.appWidgetId,
+                    0,
+                    REQUEST_CONFIGURE_WIDGET,
+                    null
+                )
+            }.onFailure {
+                // If configure activity fails to start, still commit widget if bound
+                pendingWidgetBind = null
+                commitBoundWidget(pending)
+            }
+        } else {
+            pendingWidgetBind = null
+            commitBoundWidget(pending)
+        }
+    }
+
+    private fun commitBoundWidget(pending: PendingWidgetBind) {
+        val slot = WidgetSlot.AppWidget(
+            appWidgetId = pending.appWidgetId,
+            label = pending.widget.shortTabLabel,
+            renderMode = WidgetRenderMode.ORIGINAL
+        )
+        val newIndex = settingsFlow.value.widgetSlots.size
+        lifecycleScope.launch {
+            launcherPrefs.addWidgetSlot(slot)
+        }
+        activeWidgetIndex = newIndex
+        closeModal()
+        showBanner("Added ${pending.widget.appLabel} widget")
+    }
+
+    private fun removeWidgetSlot(slot: WidgetSlot) {
+        if (slot is WidgetSlot.AppWidget) {
+            widgetHostController.deleteWidgetId(slot.appWidgetId)
+        }
+        lifecycleScope.launch {
+            launcherPrefs.removeWidgetSlot(slot.slotId)
+        }
+        val remaining = (settingsFlow.value.widgetSlots.size - 1).coerceAtLeast(0)
+        if (activeWidgetIndex >= remaining) {
+            activeWidgetIndex = (remaining - 1).coerceAtLeast(0)
+        }
+    }
+
+    companion object {
+        private const val REQUEST_CONFIGURE_WIDGET = 7401
     }
 
     override fun onDestroy() {
@@ -313,14 +429,16 @@ class MainActivity : ComponentActivity() {
                 val lastReading = settings.lastReadingPackage?.let { byPkg[it] }
 
                 WidgetDeck(
-                    activeTab = activeWidgetTab,
+                    slots = settings.widgetSlots,
+                    activeSlotIndex = activeWidgetIndex,
                     now = nowTime,
                     calendarState = calendarState,
                     readingApps = readingApps,
                     lastReadingApp = lastReading,
                     isAudioPlaying = isAudioPlaying,
                     tasks = settings.tasks,
-                    onSelectTab = { activeWidgetTab = it },
+                    widgetHostController = widgetHostController,
+                    onSelectSlotIndex = { activeWidgetIndex = it },
                     onRequestCalendarPermission = {
                         calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
                     },
@@ -333,6 +451,8 @@ class MainActivity : ComponentActivity() {
                             "NEXT" -> sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
                         }
                     },
+                    onRemoveUnavailableWidget = { removeWidgetSlot(it) },
+                    onOpenWidgetManager = { toggleModal(LauncherModal.ManageWidgets) },
                     onOpenSettings = { toggleModal(LauncherModal.Settings) }
                 )
             }
@@ -399,6 +519,7 @@ class MainActivity : ComponentActivity() {
                         allApps = allApps,
                         favoritePackages = favoritePackages,
                         availableIconPacks = availableIconPacks,
+                        availableAndroidWidgets = availableAndroidWidgets,
                         settings = settings,
                         onDismiss = { closeModal() },
                         onLaunchApp = { app ->
@@ -424,6 +545,34 @@ class MainActivity : ComponentActivity() {
                             closeModal()
                             val label = availableIconPacks.firstOrNull { it.packageName == packPkg }?.label ?: "System (Monochrome)"
                             showBanner("Icon pack: $label")
+                        },
+                        onOpenWidgetManager = {
+                            activeModal = LauncherModal.ManageWidgets
+                            modalOverlayView.visibility = View.VISIBLE
+                        },
+                        onOpenAddWidgetPicker = {
+                            availableAndroidWidgets = widgetHostController.listInstalledWidgets()
+                            activeModal = LauncherModal.AddWidget
+                            modalOverlayView.visibility = View.VISIBLE
+                        },
+                        onAddBuiltInWidget = { kind ->
+                            val newIdx = settingsFlow.value.widgetSlots.size
+                            lifecycleScope.launch {
+                                launcherPrefs.addWidgetSlot(WidgetSlot.BuiltIn(kind))
+                            }
+                            activeWidgetIndex = newIdx
+                            closeModal()
+                            showBanner("Added ${kind.defaultLabel} widget")
+                        },
+                        onAddAndroidWidget = { widget ->
+                            startAddAndroidWidget(widget)
+                        },
+                        onRemoveWidgetSlot = ::removeWidgetSlot,
+                        onMoveWidgetSlot = { slotId, delta ->
+                            lifecycleScope.launch { launcherPrefs.moveWidgetSlot(slotId, delta) }
+                        },
+                        onCycleWidgetRenderMode = { appWidgetId ->
+                            lifecycleScope.launch { launcherPrefs.cycleWidgetRenderMode(appWidgetId) }
                         },
                         onOpenSearch = {
                             activeModal = LauncherModal.Search
