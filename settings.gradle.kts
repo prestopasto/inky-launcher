@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SlateLauncher"
+rootProject.name = "InkyLauncher"
 include(":app")

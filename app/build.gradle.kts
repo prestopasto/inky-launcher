@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.slatelauncher"
+    namespace = "com.inkylauncher"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.slatelauncher"
+        applicationId = "com.inkylauncher"
         minSdk = 33
         targetSdk = 36
         versionCode = 17

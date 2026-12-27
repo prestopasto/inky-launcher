@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Slate widget concepts</title>
+<title>Inky widget concepts</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font:14px system-ui;color:var(--foreground,#111)}
@@ -97,7 +97,7 @@ function build(second){
  if(active==='Audio')return '<div><b class="title">The Wild Robot</b><br>Peter Brown · Chapter 6</div><progress max="60" value="'+pos+'"></progress><div class="spread"><small>0:'+String(pos).padStart(2,'0')+'</small><small>1:00</small></div><div class="controls">'+btn('prev','Back 15 seconds','−15')+btn('play',playing?'Pause':'Play','<span class="center play">'+(playing?'Ⅱ':'▶')+'</span>')+btn('next','Forward 15 seconds','+15')+'</div>'
  const code=active==='T3 Code',todo=active==='Todoist'
  const rows=code?['Refine widget sizing','Review sync changes','Test offline startup','Fix import paths','Update release notes']:todo?events:['Reading notes','Weekly plan','Travel checklist','Book club','Project ideas','Archive']
- return '<div class="spread"><b class="pick row">'+icon(active)+(code?'Slate Launcher':todo?'Today':'Favorites')+'</b>'+btn('openNew '+(code?'thread':todo?'task':'page'),'Create',icon('plus'))+'</div><div class="list">'+rows.map((r,i)=>btn('open'+r,r,(code?['◉','○','✓','✓','✓'][i]:todo?'□':icon('page'))+r+(code?'<small>'+['Running','Review','1h','2h','3h'][i]+'</small>':''))).join('')+'</div>'
+ return '<div class="spread"><b class="pick row">'+icon(active)+(code?'Inky Launcher':todo?'Today':'Favorites')+'</b>'+btn('openNew '+(code?'thread':todo?'task':'page'),'Create',icon('plus'))+'</div><div class="list">'+rows.map((r,i)=>btn('open'+r,r,(code?['◉','○','✓','✓','✓'][i]:todo?'□':icon('page'))+r+(code?'<small>'+['Running','Review','1h','2h','3h'][i]+'</small>':''))).join('')+'</div>'
  }
  function render(){
  const settings=btn('Settings','Settings',icon('Settings'))

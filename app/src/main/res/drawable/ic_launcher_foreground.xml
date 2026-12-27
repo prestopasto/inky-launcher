@@ -4,7 +4,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Minimalist 1-bit Slate split-deck glyph -->
+    <!-- Minimalist 1-bit Inky split-deck glyph -->
     <path
         android:strokeColor="#000000"
         android:strokeWidth="4"

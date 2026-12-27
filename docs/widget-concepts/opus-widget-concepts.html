@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Slate widget section concepts</title>
+<title>Inky widget section concepts</title>
 <style>
 /* ---------- comparison chrome (host theme) ---------- */
 *{box-sizing:border-box}
@@ -224,7 +224,7 @@ const content = {
   notion:p=>`<div class="hosted"><div class="hh">${ic('notion',22)}Weekly plan${btn('noop','New page',ic('plus',20))}</div>
     <div class="scroll" tabindex="0" aria-label="Weekly plan, scrolls">${['Finish chapter 4 notes','Send reading list to Ana','Outline January goals','Review saved highlights','Book dentist','Plan the garden beds','Renew library card'].map((t,i)=>chk(p,'n'+i,t)).join('')}</div></div>`,
   t3:()=>`<div class="hosted"><div class="hh">${ic('t3',24)}Threads${btn('noop','New thread',ic('plus',20))}</div>
-    <div class="scroll" tabindex="0" aria-label="Threads, scrolls">${[['Widget section concepts','slate-launcher','Working'],['Fix rail hitboxes near #','slate-launcher','Reply',1],['Import Kindle highlights','notes-sync','Done'],['Bump Gradle to 9','slate-launcher','Done'],['Weekly digest script','home-scripts','Done']].map(t=>`<div class="th"><div><p class="t">${t[0]}</p><p class="m">${t[1]}</p></div><em class="${t[3]?'ask':''}">${t[2]}</em></div>`).join('')}</div></div>`,
+    <div class="scroll" tabindex="0" aria-label="Threads, scrolls">${[['Widget section concepts','inky-launcher','Working'],['Fix rail hitboxes near #','inky-launcher','Reply',1],['Import Kindle highlights','notes-sync','Done'],['Bump Gradle to 9','inky-launcher','Done'],['Weekly digest script','home-scripts','Done']].map(t=>`<div class="th"><div><p class="t">${t[0]}</p><p class="m">${t[1]}</p></div><em class="${t[3]?'ask':''}">${t[2]}</em></div>`).join('')}</div></div>`,
   todoist:p=>`<div class="hosted"><div class="hh">${ic('todoist',22)}Due today${btn('noop','Add task',ic('plus',20))}</div><div class="scroll" tabindex="0" aria-label="Tasks, scrolls">${['Water the plants','Pay electricity bill','Call Mum','Pick up parcel','Pack for Tuesday'].map((t,i)=>chk(p,'d'+i,t)).join('')}</div></div>`,
   keep:()=>`<div class="hosted"><div class="hh">${ic('keep',22)}Notes${btn('noop','New note',ic('plus',20))}</div><div class="scroll" tabindex="0" aria-label="Notes, scrolls">${['Books to try: Piranesi, Stoner, The Dispossessed','Wi-Fi at the cabin is on the fridge','Soup: leeks, potatoes, stock, cream','Gift ideas for Jo'].map(t=>`<div class="nt">${t}</div>`).join('')}</div></div>`
 };

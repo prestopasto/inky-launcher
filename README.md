@@ -1,4 +1,4 @@
-# Slate Launcher (BOOX Palma 3)
+# Inky Launcher (BOOX Palma 3)
 
 A strict 1-bit monochrome Android 16 launcher built for the **BOOX Palma 3** (6.13" E Ink Carta, 824 × 1648, 300 PPI).
 

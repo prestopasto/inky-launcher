@@ -1,4 +1,4 @@
-# Palma 3 E-Ink Launcher — Design Specification (Slate v2)
+# Palma 3 E-Ink Launcher — Design Specification (Inky v2)
 
 *Incorporates hardware/AOSP Android 16 architecture review and e-ink ergonomics refinements.*
 
@@ -16,7 +16,7 @@ Built specifically for the **BOOX Palma 3**:
 
 ---
 
-## 2. Layout Architecture — Slate Split-Deck
+## 2. Layout Architecture — Inky Split-Deck
 
 ```
 ┌───────────────────────────────┐
@@ -134,7 +134,7 @@ Built specifically for the **BOOX Palma 3**:
 2. **Phase 1 — Rail & Navigation Ergonomics**:
    - Implement 28-slot rail with expanded neighbor hitboxes, lowered-rail mode, fixed loupe + 150ms dwell preview, relative scrub gain, and bottom-aligned results with `‹ Prev | Next ›`.
    - Benchmark 50 random one-handed letter targets (goal: ≥ 95% first-release accuracy).
-3. **Phase 2 — Core Slate Launcher**:
+3. **Phase 2 — Core Inky Launcher**:
    - Pinned apps, 48dp divided Covers, hardware-key commit + audio volume release, Search & frozen Recent modal, Today + Continue Reading + Audio + Agenda built-in widgets.
 4. **Phase 3 — Quick Note & Third-Party Widgets**:
    - Standalone `QuickNoteActivity` with Onyx raw ink + `TOOL_TYPE_STYLUS` deck capture; optional `AppWidgetHost` slots; optional one-stroke rail launch.
