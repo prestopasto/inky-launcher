@@ -15,9 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.slatelauncher.domain.RailResolver
 import com.slatelauncher.ui.theme.SlateColors
+import com.slatelauncher.ui.theme.SlateIcons
 
 /**
  * Borderless 29-slot (A–Z, #, ↺, ★) individual thumb rail anchored strictly below the Widget Deck.
@@ -121,7 +119,7 @@ fun ThumbRail(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            if (home) Icons.Filled.Star else Icons.Filled.Replay,
+                            if (home) SlateIcons.Star else SlateIcons.Replay,
                             contentDescription = if (home) "Favorites" else "Recent apps",
                             tint = if (isSelected) SlateColors.Paper else SlateColors.Ink,
                             modifier = Modifier.size(21.dp)

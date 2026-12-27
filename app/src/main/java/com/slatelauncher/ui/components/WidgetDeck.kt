@@ -17,10 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -50,6 +46,7 @@ import com.slatelauncher.data.QuickTask
 import com.slatelauncher.domain.BuiltInWidgetKind
 import com.slatelauncher.domain.WidgetSlot
 import com.slatelauncher.ui.theme.SlateColors
+import com.slatelauncher.ui.theme.SlateIcons
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -233,7 +230,7 @@ fun WidgetDeck(
                             .clickable { onSelectSlotIndex((safeIdx - 1 + slots.size) % slots.size) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Filled.ChevronLeft, "Previous widget", Modifier.size(22.dp), tint = SlateColors.Ink)
+                        Icon(SlateIcons.ChevronLeft, "Previous widget", Modifier.size(22.dp), tint = SlateColors.Ink)
                     }
                     Box(Modifier.width(1.dp).fillMaxHeight().background(SlateColors.Ink))
                     Box(
@@ -261,7 +258,7 @@ fun WidgetDeck(
                             .clickable { onSelectSlotIndex((safeIdx + 1) % slots.size) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Filled.ChevronRight, "Next widget", Modifier.size(22.dp), tint = SlateColors.Ink)
+                        Icon(SlateIcons.ChevronRight, "Next widget", Modifier.size(22.dp), tint = SlateColors.Ink)
                     }
                 }
             }
@@ -276,7 +273,7 @@ fun WidgetDeck(
                     .clickable { onOpenSettings() },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Outlined.Settings, "Settings", Modifier.size(22.dp), tint = SlateColors.Ink)
+                Icon(SlateIcons.Settings, "Settings", Modifier.size(22.dp), tint = SlateColors.Ink)
             }
         }
     }
