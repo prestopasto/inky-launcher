@@ -45,6 +45,8 @@ fun ThumbZone(
     favoritePackages: Set<String>,
     letterApps: List<AppEntry>,
     iconPackPackage: String?,
+    showAppIcons: Boolean,
+    listFontSizeSp: Int,
     focusIndex: Int,
     statusBanner: String?,
     onLaunchApp: (AppEntry) -> Unit,
@@ -88,6 +90,8 @@ fun ThumbZone(
                         apps = favoriteApps,
                         favoritePackages = emptySet(),
                         iconPackPackage = iconPackPackage,
+                        showAppIcons = showAppIcons,
+                        listFontSizeSp = listFontSizeSp,
                         focusIndex = focusIndex,
                         onLaunchApp = onLaunchApp,
                         onLongPressApp = { app ->
@@ -125,6 +129,8 @@ fun ThumbZone(
                         apps = recentApps,
                         favoritePackages = favoritePackages,
                         iconPackPackage = iconPackPackage,
+                        showAppIcons = showAppIcons,
+                        listFontSizeSp = listFontSizeSp,
                         focusIndex = focusIndex,
                         onLaunchApp = onLaunchApp,
                         onLongPressApp = { app ->
@@ -140,6 +146,8 @@ fun ThumbZone(
                     apps = letterApps,
                     favoritePackages = favoritePackages,
                     iconPackPackage = iconPackPackage,
+                    showAppIcons = showAppIcons,
+                    listFontSizeSp = listFontSizeSp,
                     focusIndex = focusIndex,
                     onLaunchApp = onLaunchApp,
                     onLongPressApp = { app ->
@@ -179,10 +187,15 @@ private fun AppListColumn(
     apps: List<AppEntry>,
     favoritePackages: Set<String>,
     iconPackPackage: String?,
+    showAppIcons: Boolean,
+    listFontSizeSp: Int,
     focusIndex: Int,
     onLaunchApp: (AppEntry) -> Unit,
     onLongPressApp: (AppEntry) -> Unit
 ) {
+    val rowHeight = (listFontSizeSp * 2.9f).dp.coerceAtLeast(48.dp)
+    val badgeSize = (listFontSizeSp * 1.7f).dp.coerceIn(28.dp, 42.dp)
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -195,7 +208,7 @@ private fun AppListColumn(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(58.dp)
+                    .height(rowHeight)
                     .background(if (focused) SlateColors.Ink else SlateColors.Paper)
                     .combinedClickable(
                         onClick = { onLaunchApp(app) },
@@ -204,12 +217,19 @@ private fun AppListColumn(
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AppIconBadge(entry = app, iconPackPackage = iconPackPackage, onDarkBackground = focused)
-                Spacer(Modifier.width(14.dp))
+                if (showAppIcons) {
+                    AppIconBadge(
+                        entry = app,
+                        iconPackPackage = iconPackPackage,
+                        badgeSize = badgeSize,
+                        onDarkBackground = focused
+                    )
+                    Spacer(Modifier.width(14.dp))
+                }
                 Text(
                     text = app.label,
                     color = if (focused) SlateColors.Paper else SlateColors.Ink,
-                    fontSize = 20.sp,
+                    fontSize = listFontSizeSp.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -219,7 +239,7 @@ private fun AppListColumn(
                     Text(
                         text = "★",
                         color = if (focused) SlateColors.Paper else SlateColors.Ink,
-                        fontSize = 17.sp,
+                        fontSize = (listFontSizeSp - 2).coerceAtLeast(14).sp,
                         modifier = Modifier.padding(start = 10.dp)
                     )
                 }
@@ -235,13 +255,14 @@ private fun AppListColumn(
 fun AppIconBadge(
     entry: AppEntry,
     iconPackPackage: String? = null,
+    badgeSize: androidx.compose.ui.unit.Dp = 34.dp,
     onDarkBackground: Boolean = false
 ) {
     val loaded = rememberAppIcon(entry, iconPackPackage)
     val badgeShape = RoundedCornerShape(6.dp)
     Box(
         modifier = Modifier
-            .size(34.dp)
+            .size(badgeSize)
             .background(SlateColors.Paper, badgeShape)
             .then(
                 if (onDarkBackground) Modifier.border(1.dp, SlateColors.Paper, badgeShape)
@@ -255,7 +276,7 @@ fun AppIconBadge(
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 colorFilter = if (loaded.fromIconPack) null else AppIconCache.einkMonochromeFilter,
-                modifier = Modifier.size(30.dp)
+                modifier = Modifier.size(badgeSize - 4.dp)
             )
         } else {
             Text(

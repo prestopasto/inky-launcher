@@ -21,6 +21,8 @@ data class LauncherSettings(
     val leftHanded: Boolean = false,
     val ignoreLeadingThe: Boolean = true,
     val releaseVolumeOnAudio: Boolean = true,
+    val showAppIcons: Boolean = true,
+    val listFontSizeSp: Int = 20,
     val pinnedPackages: List<String> = emptyList(),
     val recentPackages: List<String> = emptyList(),
     val lastReadingPackage: String? = null,
@@ -41,6 +43,8 @@ class LauncherPrefs(private val context: Context) {
         val LEFT_HANDED = booleanPreferencesKey("left_handed")
         val IGNORE_LEADING_THE = booleanPreferencesKey("ignore_leading_the")
         val RELEASE_VOLUME_ON_AUDIO = booleanPreferencesKey("release_volume_on_audio")
+        val SHOW_APP_ICONS = booleanPreferencesKey("show_app_icons")
+        val LIST_FONT_SIZE_SP = androidx.datastore.preferences.core.intPreferencesKey("list_font_size_sp")
         val PINNED_PACKAGES = stringPreferencesKey("pinned_packages")
         val RECENT_PACKAGES = stringPreferencesKey("recent_packages")
         val LAST_READING_PACKAGE = stringPreferencesKey("last_reading_package")
@@ -54,6 +58,8 @@ class LauncherPrefs(private val context: Context) {
             leftHanded = prefs[Keys.LEFT_HANDED] ?: false,
             ignoreLeadingThe = prefs[Keys.IGNORE_LEADING_THE] ?: true,
             releaseVolumeOnAudio = prefs[Keys.RELEASE_VOLUME_ON_AUDIO] ?: true,
+            showAppIcons = prefs[Keys.SHOW_APP_ICONS] ?: true,
+            listFontSizeSp = (prefs[Keys.LIST_FONT_SIZE_SP] ?: 20).coerceIn(16, 28),
             pinnedPackages = decodeList(prefs[Keys.PINNED_PACKAGES]),
             recentPackages = decodeList(prefs[Keys.RECENT_PACKAGES]),
             lastReadingPackage = prefs[Keys.LAST_READING_PACKAGE],
@@ -76,6 +82,14 @@ class LauncherPrefs(private val context: Context) {
 
     suspend fun setReleaseVolumeOnAudio(enabled: Boolean) {
         context.slateDataStore.edit { it[Keys.RELEASE_VOLUME_ON_AUDIO] = enabled }
+    }
+
+    suspend fun setShowAppIcons(enabled: Boolean) {
+        context.slateDataStore.edit { it[Keys.SHOW_APP_ICONS] = enabled }
+    }
+
+    suspend fun setListFontSizeSp(sizeSp: Int) {
+        context.slateDataStore.edit { it[Keys.LIST_FONT_SIZE_SP] = sizeSp.coerceIn(16, 28) }
     }
 
     suspend fun setIconPackPackage(packageName: String?) {

@@ -356,6 +356,8 @@ class MainActivity : ComponentActivity() {
                     favoritePackages = favoritePackages,
                     letterApps = letterApps,
                     iconPackPackage = settings.iconPackPackage,
+                    showAppIcons = settings.showAppIcons,
+                    listFontSizeSp = settings.listFontSizeSp,
                     focusIndex = focusIndex,
                     statusBanner = statusBanner,
                     onLaunchApp = ::launchEntry,
@@ -434,6 +436,8 @@ class MainActivity : ComponentActivity() {
                         onToggleInstalledOnly = { v -> lifecycleScope.launch { launcherPrefs.setInstalledOnlyRail(v) } },
                         onToggleLeftHanded = { v -> lifecycleScope.launch { launcherPrefs.setLeftHanded(v) } },
                         onToggleVolumeAudioRelease = { v -> lifecycleScope.launch { launcherPrefs.setReleaseVolumeOnAudio(v) } },
+                        onToggleShowAppIcons = { v -> lifecycleScope.launch { launcherPrefs.setShowAppIcons(v) } },
+                        onChangeFontSizeSp = { sp -> lifecycleScope.launch { launcherPrefs.setListFontSizeSp(sp) } },
                         onOpenDeviceSpike = {
                             closeModal()
                             startActivity(Intent(this, DeviceSpikeActivity::class.java))

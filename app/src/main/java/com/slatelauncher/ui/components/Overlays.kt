@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,6 +69,8 @@ fun ModalSheetOverlay(
     onToggleInstalledOnly: (Boolean) -> Unit,
     onToggleLeftHanded: (Boolean) -> Unit,
     onToggleVolumeAudioRelease: (Boolean) -> Unit,
+    onToggleShowAppIcons: (Boolean) -> Unit,
+    onChangeFontSizeSp: (Int) -> Unit,
     onOpenDeviceSpike: () -> Unit,
     onOpenDefaultHomePicker: () -> Unit,
     onOpenSlateSettings: () -> Unit,
@@ -133,8 +137,10 @@ fun ModalSheetOverlay(
                                 .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            AppIconBadge(entry = app, iconPackPackage = settings.iconPackPackage, onDarkBackground = isFav)
-                            Spacer(Modifier.width(12.dp))
+                            if (settings.showAppIcons) {
+                                AppIconBadge(entry = app, iconPackPackage = settings.iconPackPackage, onDarkBackground = isFav)
+                                Spacer(Modifier.width(12.dp))
+                            }
                             Text(
                                 text = app.label,
                                 color = if (isFav) SlateColors.Paper else SlateColors.Ink,
@@ -203,8 +209,10 @@ fun ModalSheetOverlay(
                                 .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            AppIconBadge(entry = app, iconPackPackage = settings.iconPackPackage)
-                            Spacer(Modifier.width(12.dp))
+                            if (settings.showAppIcons) {
+                                AppIconBadge(entry = app, iconPackPackage = settings.iconPackPackage)
+                                Spacer(Modifier.width(12.dp))
+                            }
                             Text(
                                 text = app.label,
                                 color = SlateColors.Ink,
@@ -248,6 +256,7 @@ fun ModalSheetOverlay(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -257,20 +266,58 @@ fun ModalSheetOverlay(
                         SlateOutlinedButton("Quick Note", onClick = onOpenQuickNote)
                     }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
+                    SettingToggleRow(
+                        title = "Show app icons",
+                        subtitle = "Display icons to the left of app names",
+                        checked = settings.showAppIcons,
+                        onToggle = { onToggleShowAppIcons(!settings.showAppIcons) }
+                    )
+                    if (settings.showAppIcons) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenIconPackPicker() }
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text("Icon pack", color = SlateColors.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text(activePackLabel, color = SlateColors.InkMuted, fontSize = 12.sp)
+                            }
+                            SlateOutlinedButton("Choose", onClick = onOpenIconPackPicker)
+                        }
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onOpenIconPackPicker() }
                             .padding(vertical = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("Icon pack", color = SlateColors.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            Text(activePackLabel, color = SlateColors.InkMuted, fontSize = 12.sp)
+                            Text("App list text size", color = SlateColors.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Preview: ${settings.listFontSizeSp} sp", color = SlateColors.InkMuted, fontSize = 12.sp)
                         }
-                        SlateOutlinedButton("Choose", onClick = onOpenIconPackPicker)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SlateOutlinedButton("−") {
+                                onChangeFontSizeSp((settings.listFontSizeSp - 2).coerceAtLeast(16))
+                            }
+                            Text(
+                                text = "${settings.listFontSizeSp}",
+                                color = SlateColors.Ink,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            SlateOutlinedButton("+") {
+                                onChangeFontSizeSp((settings.listFontSizeSp + 2).coerceAtMost(28))
+                            }
+                        }
                     }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
                     SettingToggleRow(
                         title = "Installed-only rail",
                         subtitle = "Hide empty letters for taller touch targets",
