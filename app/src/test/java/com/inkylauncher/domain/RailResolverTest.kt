@@ -32,6 +32,22 @@ class RailResolverTest {
     }
 
     @Test
+    fun `neighbor populated crosses between letters recents and favorites`() {
+        val fullPopulated = populated + setOf(RailResolver.RECENT_KEY, RailResolver.HOME_KEY)
+        assertEquals(RailResolver.RECENT_KEY, RailResolver.neighborPopulated("#", fullPopulated, +1))
+        assertEquals(RailResolver.HOME_KEY, RailResolver.neighborPopulated(RailResolver.RECENT_KEY, fullPopulated, +1))
+        assertNull(RailResolver.neighborPopulated(RailResolver.HOME_KEY, fullPopulated, +1))
+        assertEquals(RailResolver.RECENT_KEY, RailResolver.neighborPopulated(RailResolver.HOME_KEY, fullPopulated, -1))
+        assertEquals("#", RailResolver.neighborPopulated(RailResolver.RECENT_KEY, fullPopulated, -1))
+
+        val withoutRecents = populated + setOf(RailResolver.HOME_KEY)
+        assertEquals(RailResolver.HOME_KEY, RailResolver.neighborPopulated("#", withoutRecents, +1))
+        assertEquals("#", RailResolver.neighborPopulated(RailResolver.HOME_KEY, withoutRecents, -1))
+        assertEquals(RailResolver.HOME_KEY, RailResolver.neighborPopulated(RailResolver.RECENT_KEY, withoutRecents, +1))
+        assertEquals("#", RailResolver.neighborPopulated(RailResolver.RECENT_KEY, withoutRecents, -1))
+    }
+
+    @Test
     fun `visible slots put recent above favorites at the bottom`() {
         val full = RailResolver.visibleSlots(populated, installedOnly = false)
         assertEquals(29, full.size)

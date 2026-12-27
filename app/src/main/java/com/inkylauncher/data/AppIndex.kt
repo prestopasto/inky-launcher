@@ -24,4 +24,18 @@ object AppIndex {
         val first = key.firstOrNull()?.uppercaseChar() ?: return RailResolver.SYMBOL_KEY
         return if (first in 'A'..'Z') first.toString() else RailResolver.SYMBOL_KEY
     }
+
+    fun isUninstallAllowed(
+        packageName: String,
+        ownPackageName: String,
+        isSystemApp: Boolean,
+        disallowAppsControl: Boolean,
+        disallowUninstallApps: Boolean,
+        hasUninstallHandler: Boolean = true
+    ): Boolean {
+        if (packageName.isBlank() || packageName == ownPackageName) return false
+        if (isSystemApp) return false
+        if (disallowAppsControl || disallowUninstallApps) return false
+        return hasUninstallHandler
+    }
 }

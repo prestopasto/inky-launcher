@@ -17,10 +17,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -50,7 +53,7 @@ fun ThumbZone(
     focusIndex: Int,
     statusBanner: String?,
     onLaunchApp: (AppEntry) -> Unit,
-    onToggleFavorite: (AppEntry) -> Unit,
+    onOpenAppActions: (AppEntry) -> Unit,
     onOpenFavoritesPicker: () -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
@@ -87,6 +90,7 @@ fun ThumbZone(
                     }
                 } else {
                     AppListColumn(
+                        sectionKey = activeRailKey,
                         apps = favoriteApps,
                         favoritePackages = emptySet(),
                         iconPackPackage = iconPackPackage,
@@ -96,7 +100,7 @@ fun ThumbZone(
                         onLaunchApp = onLaunchApp,
                         onLongPressApp = { app ->
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onToggleFavorite(app)
+                            onOpenAppActions(app)
                         }
                     )
                 }
@@ -126,6 +130,7 @@ fun ThumbZone(
                     }
                 } else {
                     AppListColumn(
+                        sectionKey = activeRailKey,
                         apps = recentApps,
                         favoritePackages = favoritePackages,
                         iconPackPackage = iconPackPackage,
@@ -135,7 +140,7 @@ fun ThumbZone(
                         onLaunchApp = onLaunchApp,
                         onLongPressApp = { app ->
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onToggleFavorite(app)
+                            onOpenAppActions(app)
                         }
                     )
                 }
@@ -143,6 +148,7 @@ fun ThumbZone(
 
             else -> {
                 AppListColumn(
+                    sectionKey = activeRailKey,
                     apps = letterApps,
                     favoritePackages = favoritePackages,
                     iconPackPackage = iconPackPackage,
@@ -152,7 +158,7 @@ fun ThumbZone(
                     onLaunchApp = onLaunchApp,
                     onLongPressApp = { app ->
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onToggleFavorite(app)
+                        onOpenAppActions(app)
                     }
                 )
             }
@@ -184,6 +190,7 @@ fun ThumbZone(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AppListColumn(
+    sectionKey: String,
     apps: List<AppEntry>,
     favoritePackages: Set<String>,
     iconPackPackage: String?,
@@ -195,8 +202,24 @@ private fun AppListColumn(
 ) {
     val rowHeight = (listFontSizeSp * 3f).dp.coerceAtLeast(48.dp)
     val badgeSize = (listFontSizeSp * 1.6f).dp.coerceIn(28.dp, 42.dp)
+    val listState = remember(sectionKey) { LazyListState() }
+
+    LaunchedEffect(sectionKey, focusIndex, apps.size) {
+        if (focusIndex in apps.indices) {
+            val layoutInfo = listState.layoutInfo
+            val fullyVisible = layoutInfo.visibleItemsInfo.any { item ->
+                item.index == focusIndex &&
+                    item.offset >= layoutInfo.viewportStartOffset &&
+                    item.offset + item.size <= layoutInfo.viewportEndOffset
+            }
+            if (!fullyVisible) {
+                listState.scrollToItem(focusIndex)
+            }
+        }
+    }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .padding(vertical = 4.dp),

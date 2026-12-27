@@ -15,6 +15,7 @@ object RailResolver {
     const val LETTER_SLOT_WEIGHT = 1.0f
 
     val ALL_LETTER_KEYS: List<String> = ('A'..'Z').map { it.toString() } + SYMBOL_KEY
+    val ALL_RAIL_KEYS: List<String> = ALL_LETTER_KEYS + listOf(RECENT_KEY, HOME_KEY)
 
     fun visibleSlots(populatedKeys: Set<String>, installedOnly: Boolean): List<String> {
         val body = if (installedOnly) {
@@ -71,13 +72,17 @@ object RailResolver {
     }
 
     /**
-     * Returns the adjacent populated key for cross-letter hardware key stepping.
+     * Returns the adjacent populated rail key (across A–Z, #, ↺, ★) for hardware key stepping.
+     * Works even when [currentKey] itself is currently empty.
      */
     fun neighborPopulated(currentKey: String, populatedKeys: Set<String>, delta: Int): String? {
-        val ordered = ALL_LETTER_KEYS.filter { it in populatedKeys }
-        val idx = ordered.indexOf(currentKey)
-        if (idx < 0) return null
-        val target = idx + delta
-        return ordered.getOrNull(target)
+        if (delta == 0) return null
+        val currentIdx = ALL_RAIL_KEYS.indexOf(currentKey)
+        if (currentIdx < 0) return null
+        return if (delta > 0) {
+            ALL_RAIL_KEYS.subList(currentIdx + 1, ALL_RAIL_KEYS.size).firstOrNull { it in populatedKeys }
+        } else {
+            ALL_RAIL_KEYS.subList(0, currentIdx).lastOrNull { it in populatedKeys }
+        }
     }
 }

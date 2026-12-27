@@ -44,7 +44,7 @@ class WeatherRepository(context: Context) {
         val version = runCatching {
             appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName
         }.getOrNull()?.takeIf { it.isNotBlank() } ?: "unknown"
-        "InkyLauncher/$version (${appContext.packageName})"
+        "InkyLauncher/$version (https://github.com/prestopasto/inky-launcher)"
     }
 
     /** Returns the most recently obtained forecast, including one that is out of date. */

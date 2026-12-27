@@ -259,4 +259,123 @@ object InkyIcons {
             }
         }.build()
     }
+
+    val StarOutline: ImageVector by lazy {
+        ImageVector.Builder("StarOutline", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.9f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(12f, 2.5f)
+                lineTo(14.9f, 8.38f)
+                lineTo(21.4f, 9.32f)
+                lineTo(16.7f, 13.9f)
+                lineTo(17.8f, 20.38f)
+                lineTo(12f, 17.32f)
+                lineTo(6.2f, 20.38f)
+                lineTo(7.3f, 13.9f)
+                lineTo(2.6f, 9.32f)
+                lineTo(9.1f, 8.38f)
+                close()
+            }
+        }.build()
+    }
+
+    val Info: ImageVector by lazy {
+        ImageVector.Builder("Info", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f) {
+                moveTo(12f, 3f)
+                arcTo(9f, 9f, 0f, isMoreThanHalf = true, isPositiveArc = true, 11.99f, 3f)
+                close()
+            }
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round
+            ) {
+                moveTo(12f, 11f)
+                lineTo(12f, 16.5f)
+            }
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(12f, 6.65f)
+                arcTo(1.1f, 1.1f, 0f, isMoreThanHalf = true, isPositiveArc = true, 11.99f, 6.65f)
+                close()
+            }
+        }.build()
+    }
+
+    val Trash: ImageVector by lazy {
+        ImageVector.Builder("Trash", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.9f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(4f, 6.5f)
+                horizontalLineTo(20f)
+                moveTo(9f, 6.5f)
+                verticalLineTo(4.5f)
+                horizontalLineTo(15f)
+                verticalLineTo(6.5f)
+                moveTo(6.5f, 6.5f)
+                lineTo(7.5f, 19.5f)
+                horizontalLineTo(16.5f)
+                lineTo(17.5f, 6.5f)
+                moveTo(10f, 10.5f)
+                verticalLineTo(16f)
+                moveTo(14f, 10.5f)
+                verticalLineTo(16f)
+            }
+        }.build()
+    }
+
+    val Close: ImageVector by lazy {
+        ImageVector.Builder("Close", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round
+            ) {
+                moveTo(6f, 6f)
+                lineTo(18f, 18f)
+                moveTo(18f, 6f)
+                lineTo(6f, 18f)
+            }
+        }.build()
+    }
+
+    val ArrowBack: ImageVector by lazy {
+        ImageVector.Builder("ArrowBack", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(19f, 12f)
+                lineTo(5f, 12f)
+                moveTo(11.5f, 5.5f)
+                lineTo(5f, 12f)
+                lineTo(11.5f, 18.5f)
+            }
+        }.build()
+    }
+
+    val ChevronRight: ImageVector by lazy {
+        ImageVector.Builder("ChevronRight", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(9.5f, 6f)
+                lineTo(15.5f, 12f)
+                lineTo(9.5f, 18f)
+            }
+        }.build()
+    }
 }

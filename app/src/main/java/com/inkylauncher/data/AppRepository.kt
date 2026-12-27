@@ -1,10 +1,13 @@
 package com.inkylauncher.data
 
+import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
@@ -18,7 +21,8 @@ data class AppEntry(
     val label: String,
     val userHandle: UserHandle,
     val sortKey: String,
-    val bucketKey: String
+    val bucketKey: String,
+    val isSystemApp: Boolean = false
 ) {
     val componentKey: String get() = "$packageName/$activityName"
 }
@@ -75,6 +79,7 @@ class AppRepository(private val context: Context) {
                     // Exclude the main launcher activity itself, but keep standalone Quick Note discoverable if desired
                     if (pkg == ownPackage && info.name.endsWith("MainActivity")) continue
                     val label = info.label?.toString()?.takeIf { it.isNotBlank() } ?: pkg
+                    val isSystemApp = (info.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
                     add(
                         AppEntry(
                             packageName = pkg,
@@ -82,7 +87,8 @@ class AppRepository(private val context: Context) {
                             label = label,
                             userHandle = profile,
                             sortKey = AppIndex.normalizedSortKey(label, ignoreLeadingThe),
-                            bucketKey = AppIndex.bucketForLabel(label, ignoreLeadingThe)
+                            bucketKey = AppIndex.bucketForLabel(label, ignoreLeadingThe),
+                            isSystemApp = isSystemApp
                         )
                     )
                 }
@@ -104,7 +110,54 @@ class AppRepository(private val context: Context) {
         }.getOrElse { false }
     }
 
+    fun openAppInfo(entry: AppEntry): Boolean {
+        return runCatching {
+            launcherApps.startAppDetailsActivity(
+                ComponentName(entry.packageName, entry.activityName),
+                entry.userHandle,
+                null,
+                null
+            )
+            true
+        }.getOrElse { false }
+    }
+
+    fun createUninstallIntent(entry: AppEntry): Intent =
+        Intent(Intent.ACTION_DELETE, Uri.fromParts("package", entry.packageName, null)).apply {
+            putExtra(Intent.EXTRA_USER, entry.userHandle)
+        }
+
+    fun canUninstall(entry: AppEntry): Boolean {
+        val disallowAppsControl = runCatching {
+            userManager.hasUserRestriction(UserManager.DISALLOW_APPS_CONTROL)
+        }.getOrDefault(false)
+        val disallowUninstall = runCatching {
+            userManager.hasUserRestriction(UserManager.DISALLOW_UNINSTALL_APPS)
+        }.getOrDefault(false)
+        val hasHandler = runCatching {
+            context.packageManager.resolveActivity(
+                createUninstallIntent(entry),
+                PackageManager.MATCH_DEFAULT_ONLY
+            ) != null
+        }.getOrDefault(false)
+        return AppIndex.isUninstallAllowed(
+            packageName = entry.packageName,
+            ownPackageName = context.packageName,
+            isSystemApp = entry.isSystemApp,
+            disallowAppsControl = disallowAppsControl,
+            disallowUninstallApps = disallowUninstall,
+            hasUninstallHandler = hasHandler
+        )
+    }
+
     fun isDefaultHomeLauncher(): Boolean {
+        val roleHeld = runCatching {
+            val roleManager = context.getSystemService(RoleManager::class.java)
+            roleManager != null &&
+                roleManager.isRoleAvailable(RoleManager.ROLE_HOME) &&
+                roleManager.isRoleHeld(RoleManager.ROLE_HOME)
+        }.getOrDefault(false)
+        if (roleHeld) return true
         val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         val resolved = context.packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
         return resolved?.activityInfo?.packageName == context.packageName

@@ -2,6 +2,7 @@ package com.inkylauncher
 
 import android.Manifest
 import android.app.Activity
+import android.app.role.RoleManager
 import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -48,6 +49,7 @@ import com.inkylauncher.domain.WidgetSlot
 import com.inkylauncher.eink.EpdRefreshController
 import com.inkylauncher.eink.OnyxEpdRefreshController
 import com.inkylauncher.ui.components.LauncherModal
+import com.inkylauncher.ui.components.LauncherModalStack
 import com.inkylauncher.ui.components.ModalSheetOverlay
 import com.inkylauncher.ui.components.ThumbRail
 import com.inkylauncher.ui.components.ThumbZone
@@ -83,19 +85,21 @@ class MainActivity : ComponentActivity() {
     private lateinit var thumbZoneView: ComposeView
     private lateinit var thumbRailView: ComposeView
     private lateinit var modalOverlayView: ComposeView
-    private lateinit var flashOverlayView: View
 
     // Reactive UI state
     private var activeWidgetIndex by mutableIntStateOf(0)
     private var showingWidgetSwitcher by mutableStateOf(false)
     private var activeRailKey by mutableStateOf(RailResolver.HOME_KEY)
     private var focusIndex by mutableIntStateOf(HardwareFocusController.IDLE_FOCUS)
-    private var activeModal by mutableStateOf<LauncherModal?>(null)
+    private var modalStack by mutableStateOf<List<LauncherModal>>(emptyList())
+    private val activeModal: LauncherModal?
+        get() = modalStack.lastOrNull()
     private var statusBanner by mutableStateOf<String?>(null)
     private val clearBannerRunnable = Runnable { statusBanner = null }
     private var nowTime by mutableStateOf(LocalDateTime.now())
     private var calendarState by mutableStateOf<CalendarState>(CalendarState.PermissionMissing)
     private var isAudioPlaying by mutableStateOf(false)
+    private var isDefaultHome by mutableStateOf(false)
     private val settingsFlow = MutableStateFlow(LauncherSettings())
     private var frozenRecentPackages by mutableStateOf<List<String>>(emptyList())
     private var availableIconPacks by mutableStateOf<List<IconPackInfo>>(emptyList())
@@ -110,6 +114,12 @@ class MainActivity : ComponentActivity() {
     private val calendarPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { refreshCalendar() }
+
+    private val defaultHomeRoleLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        isDefaultHome = appRepository.isDefaultHomeLauncher()
+    }
 
     private val bindWidgetLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -164,7 +174,7 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
-                    activeModal != null -> closeModal()
+                    modalStack.isNotEmpty() -> popModal()
                     showingWidgetSwitcher -> showingWidgetSwitcher = false
                     activeRailKey != RailResolver.HOME_KEY -> {
                         activeRailKey = RailResolver.HOME_KEY
@@ -179,6 +189,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         nowTime = LocalDateTime.now()
         isAudioPlaying = audioManager.isMusicActive
+        isDefaultHome = appRepository.isDefaultHomeLauncher()
         frozenRecentPackages = settingsFlow.value.recentPackages
         availableIconPacks = IconPackManager.discoverIconPacks(applicationContext)
         widgetHostController.startListening()
@@ -195,6 +206,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        isDefaultHome = appRepository.isDefaultHomeLauncher()
+    }
+
     override fun onStop() {
         super.onStop()
         widgetHostController.stopListening()
@@ -207,7 +223,7 @@ class MainActivity : ComponentActivity() {
             showingWidgetSwitcher = false
             activeRailKey = RailResolver.HOME_KEY
             focusIndex = HardwareFocusController.IDLE_FOCUS
-            activeModal = null
+            closeModal()
         }
     }
 
@@ -277,8 +293,10 @@ class MainActivity : ComponentActivity() {
         }
         activeWidgetIndex = newIndex
         showingWidgetSwitcher = false
-        closeModal()
-        showBanner("Added ${pending.widget.appLabel} widget")
+        popModal()
+        if (modalStack.isEmpty()) {
+            showBanner("Added ${pending.widget.appLabel} widget")
+        }
     }
 
     private fun removeWidgetSlot(slot: WidgetSlot) {
@@ -371,18 +389,8 @@ class MainActivity : ComponentActivity() {
             )
         }
 
-        flashOverlayView = View(this).apply {
-            setBackgroundColor(AndroidColor.BLACK)
-            visibility = View.GONE
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        }
-
         rootContainer.addView(inkyLayout)
         rootContainer.addView(modalOverlayView)
-        rootContainer.addView(flashOverlayView)
     }
 
     private fun applyHandednessOrder(leftHanded: Boolean) {
@@ -416,6 +424,38 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun openAppActions(entry: AppEntry) {
+        showingWidgetSwitcher = false
+        openRootModal(
+            LauncherModal.AppActions(
+                app = entry,
+                canUninstall = appRepository.canUninstall(entry)
+            )
+        )
+    }
+
+    private fun openAppInfo(entry: AppEntry) {
+        closeModal()
+        if (!appRepository.openAppInfo(entry)) {
+            showBanner("Unable to open app info for ${entry.label}")
+        }
+    }
+
+    private fun uninstallApp(entry: AppEntry) {
+        closeModal()
+        if (!appRepository.canUninstall(entry)) {
+            showBanner("Cannot uninstall ${entry.label}")
+            return
+        }
+        val launched = runCatching {
+            startActivity(appRepository.createUninstallIntent(entry))
+            true
+        }.getOrElse { false }
+        if (!launched) {
+            showBanner("Unable to uninstall ${entry.label}")
+        }
+    }
+
     private fun launchEntry(entry: AppEntry) {
         val isReading = entry.packageName in AppRepository.KNOWN_READING_PACKAGES
         lifecycleScope.launch {
@@ -424,11 +464,16 @@ class MainActivity : ComponentActivity() {
         appRepository.launch(entry)
     }
 
-    private fun triggerFullRefresh() {
-        epdController.requestFullRefresh(rootContainer) {
-            flashOverlayView.visibility = View.VISIBLE
-            mainHandler.postDelayed({ flashOverlayView.visibility = View.GONE }, 120L)
+    private fun openDefaultHomePicker() {
+        val roleManager = getSystemService(RoleManager::class.java)
+        if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_HOME) && !roleManager.isRoleHeld(RoleManager.ROLE_HOME)) {
+            val launched = runCatching {
+                defaultHomeRoleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME))
+                true
+            }.getOrElse { false }
+            if (launched) return
         }
+        runCatching { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
     }
 
     private fun sendMediaKey(keyCode: Int) {
@@ -500,6 +545,7 @@ class MainActivity : ComponentActivity() {
                     onShowSwitcher = { open -> showingWidgetSwitcher = open },
                     onOpenSettings = {
                         showingWidgetSwitcher = false
+                        isDefaultHome = appRepository.isDefaultHomeLauncher()
                         toggleModal(LauncherModal.Settings)
                     }
                 )
@@ -529,7 +575,7 @@ class MainActivity : ComponentActivity() {
                     focusIndex = focusIndex,
                     statusBanner = statusBanner,
                     onLaunchApp = ::launchEntry,
-                    onToggleFavorite = ::toggleFavorite,
+                    onOpenAppActions = ::openAppActions,
                     onOpenFavoritesPicker = { toggleModal(LauncherModal.Favorites) }
                 )
             }
@@ -569,16 +615,18 @@ class MainActivity : ComponentActivity() {
                         availableIconPacks = availableIconPacks,
                         availableAndroidWidgets = availableAndroidWidgets,
                         settings = settings,
+                        isDefaultHome = isDefaultHome,
+                        onNavigateBack = ::popModal,
                         onDismiss = { closeModal() },
                         onToggleFavorite = ::toggleFavorite,
+                        onOpenAppInfo = ::openAppInfo,
+                        onUninstallApp = ::uninstallApp,
                         onOpenFavoritesPicker = {
-                            activeModal = LauncherModal.Favorites
-                            modalOverlayView.visibility = View.VISIBLE
+                            pushModal(LauncherModal.Favorites)
                         },
                         onOpenIconPackPicker = {
                             availableIconPacks = IconPackManager.discoverIconPacks(applicationContext)
-                            activeModal = LauncherModal.IconPacks
-                            modalOverlayView.visibility = View.VISIBLE
+                            pushModal(LauncherModal.IconPacks)
                         },
                         onSelectIconPack = { packPkg ->
                             IconPackManager.invalidatePack()
@@ -586,18 +634,18 @@ class MainActivity : ComponentActivity() {
                             lifecycleScope.launch {
                                 launcherPrefs.setIconPackPackage(packPkg)
                             }
-                            closeModal()
-                            val label = availableIconPacks.firstOrNull { it.packageName == packPkg }?.label ?: "System (Monochrome)"
-                            showBanner("Icon pack: $label")
+                            popModal()
+                            if (modalStack.isEmpty()) {
+                                val label = availableIconPacks.firstOrNull { it.packageName == packPkg }?.label ?: "System (Monochrome)"
+                                showBanner("Icon pack: $label")
+                            }
                         },
                         onOpenWidgetManager = {
-                            activeModal = LauncherModal.ManageWidgets
-                            modalOverlayView.visibility = View.VISIBLE
+                            pushModal(LauncherModal.ManageWidgets)
                         },
                         onOpenAddWidgetPicker = {
                             availableAndroidWidgets = widgetHostController.listInstalledWidgets()
-                            activeModal = LauncherModal.AddWidget
-                            modalOverlayView.visibility = View.VISIBLE
+                            pushModal(LauncherModal.AddWidget)
                         },
                         onAddBuiltInWidget = { kind ->
                             val newIdx = settingsFlow.value.widgetSlots.size
@@ -605,8 +653,10 @@ class MainActivity : ComponentActivity() {
                                 launcherPrefs.addWidgetSlot(WidgetSlot.BuiltIn(kind))
                             }
                             activeWidgetIndex = newIdx
-                            closeModal()
-                            showBanner("Added ${kind.defaultLabel} widget")
+                            popModal()
+                            if (modalStack.isEmpty()) {
+                                showBanner("Added ${kind.defaultLabel} widget")
+                            }
                         },
                         onAddAndroidWidget = { widget ->
                             startAddAndroidWidget(widget)
@@ -627,34 +677,35 @@ class MainActivity : ComponentActivity() {
                         onToggleVolumeAudioRelease = { v -> lifecycleScope.launch { launcherPrefs.setReleaseVolumeOnAudio(v) } },
                         onToggleShowAppIcons = { v -> lifecycleScope.launch { launcherPrefs.setShowAppIcons(v) } },
                         onChangeFontSizeSp = { sp -> lifecycleScope.launch { launcherPrefs.setListFontSizeSp(sp) } },
-                        onOpenDeviceSpike = {
-                            closeModal()
-                            startActivity(Intent(this, DeviceSpikeActivity::class.java))
-                        },
-                        onOpenDefaultHomePicker = {
-                            startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
-                        },
-                        onFullRefresh = {
-                            closeModal()
-                            triggerFullRefresh()
-                        }
+                        onOpenDefaultHomePicker = ::openDefaultHomePicker
                     )
                 }
             }
         }
     }
 
+    private fun openRootModal(target: LauncherModal) {
+        modalStack = LauncherModalStack.openRoot(target)
+        modalOverlayView.visibility = View.VISIBLE
+    }
+
     private fun toggleModal(target: LauncherModal) {
-        if (activeModal == target) {
-            closeModal()
-        } else {
-            activeModal = target
-            modalOverlayView.visibility = View.VISIBLE
-        }
+        modalStack = LauncherModalStack.toggleRoot(modalStack, target)
+        modalOverlayView.visibility = if (modalStack.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun pushModal(target: LauncherModal) {
+        modalStack = LauncherModalStack.push(modalStack, target)
+        modalOverlayView.visibility = View.VISIBLE
+    }
+
+    private fun popModal() {
+        modalStack = LauncherModalStack.pop(modalStack)
+        modalOverlayView.visibility = if (modalStack.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun closeModal() {
-        activeModal = null
+        modalStack = emptyList()
         modalOverlayView.visibility = View.GONE
     }
 
@@ -712,28 +763,25 @@ class MainActivity : ComponentActivity() {
     private fun stepFocusBy(delta: Int) {
         val allApps = appRepository.apps.value
         val settings = settingsFlow.value
-        when (activeRailKey) {
-            RailResolver.HOME_KEY -> {
-                val favorites = resolveFavoriteApps(allApps, settings)
-                focusIndex = HardwareFocusController.stepHome(focusIndex, favorites.size, delta)
-            }
-            RailResolver.RECENT_KEY -> {
-                val recents = resolveRecentApps(allApps)
-                focusIndex = HardwareFocusController.stepHome(focusIndex, recents.size, delta)
-            }
-            else -> {
-                val populated = allApps.map { it.bucketKey }.toSet()
-                val result = HardwareFocusController.stepLetter(
-                    currentKey = activeRailKey,
-                    currentFocus = focusIndex,
-                    populatedKeys = populated,
-                    countForKey = { k -> allApps.count { it.bucketKey == k } },
-                    delta = delta
-                )
-                activeRailKey = result.activeKey ?: RailResolver.HOME_KEY
-                focusIndex = result.focusIndex
-            }
+        val favorites = resolveFavoriteApps(allApps, settings)
+        val recents = resolveRecentApps(allApps)
+        val letterCounts = allApps.groupingBy { it.bucketKey }.eachCount()
+
+        val counts = buildMap {
+            putAll(letterCounts)
+            if (recents.isNotEmpty()) put(RailResolver.RECENT_KEY, recents.size)
+            if (favorites.isNotEmpty()) put(RailResolver.HOME_KEY, favorites.size)
         }
+
+        val result = HardwareFocusController.stepRail(
+            currentKey = activeRailKey,
+            currentFocus = focusIndex,
+            populatedKeys = counts.keys,
+            countForKey = { k -> counts[k] ?: 0 },
+            delta = delta
+        )
+        activeRailKey = result.activeKey
+        focusIndex = result.focusIndex
     }
 
     private fun launchFocusedApp() {

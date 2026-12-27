@@ -18,7 +18,7 @@ In **Manage Widgets**, choose **Add Widget** and select **Desk clock** or **Next
 
 Weather comes from [MET Norway Locationforecast](https://api.met.no/weatherapi/locationforecast/2.0/documentation) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Inky rounds temperatures, optionally converts to Fahrenheit and draws its own weather symbols. City lookup uses the device geocoding service. Direct forecast requests disclose the selected coordinates and IP address to MET Norway. No GPS permission is needed.
 
-Before using the service, the person responsible for the app must read and accept [MET Norway’s terms](https://api.met.no/doc/TermsOfService). Before distribution, add a monitored public contact to the request User-Agent. Plan for a caching proxy as usage grows. The provider limit applies across installations.
+Before using the service, the person responsible for the app must read and accept [MET Norway’s terms](https://api.met.no/doc/TermsOfService). The weather request User-Agent links to this repository. Please use [GitHub Issues](https://github.com/prestopasto/inky-launcher/issues) to contact the maintainer. Plan for a caching proxy as usage grows. The provider limit applies across installations.
 
 ## Build & Install
 

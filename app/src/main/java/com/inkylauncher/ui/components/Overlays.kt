@@ -4,18 +4,19 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,6 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,8 +35,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,6 +50,7 @@ import com.inkylauncher.data.LauncherSettings
 import com.inkylauncher.domain.BuiltInWidgetKind
 import com.inkylauncher.domain.WidgetSlot
 import com.inkylauncher.ui.theme.InkyColors
+import com.inkylauncher.ui.theme.InkyIcons
 
 sealed interface LauncherModal {
     data object Settings : LauncherModal
@@ -54,6 +58,20 @@ sealed interface LauncherModal {
     data object IconPacks : LauncherModal
     data object ManageWidgets : LauncherModal
     data object AddWidget : LauncherModal
+    data class AppActions(val app: AppEntry, val canUninstall: Boolean) : LauncherModal
+}
+
+object LauncherModalStack {
+    fun openRoot(target: LauncherModal): List<LauncherModal> = listOf(target)
+
+    fun toggleRoot(stack: List<LauncherModal>, target: LauncherModal): List<LauncherModal> =
+        if (stack.size == 1 && stack.last() == target) emptyList() else listOf(target)
+
+    fun push(stack: List<LauncherModal>, target: LauncherModal): List<LauncherModal> =
+        if (stack.lastOrNull() == target) stack else stack + target
+
+    fun pop(stack: List<LauncherModal>): List<LauncherModal> =
+        if (stack.size > 1) stack.dropLast(1) else emptyList()
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -65,8 +83,12 @@ fun ModalSheetOverlay(
     availableIconPacks: List<IconPackInfo>,
     availableAndroidWidgets: List<AvailableAndroidWidget>,
     settings: LauncherSettings,
+    isDefaultHome: Boolean,
+    onNavigateBack: () -> Unit,
     onDismiss: () -> Unit,
     onToggleFavorite: (AppEntry) -> Unit,
+    onOpenAppInfo: (AppEntry) -> Unit,
+    onUninstallApp: (AppEntry) -> Unit,
     onOpenFavoritesPicker: () -> Unit,
     onOpenIconPackPicker: () -> Unit,
     onSelectIconPack: (String?) -> Unit,
@@ -83,10 +105,29 @@ fun ModalSheetOverlay(
     onToggleVolumeAudioRelease: (Boolean) -> Unit,
     onToggleShowAppIcons: (Boolean) -> Unit,
     onChangeFontSizeSp: (Int) -> Unit,
-    onOpenDeviceSpike: () -> Unit,
-    onOpenDefaultHomePicker: () -> Unit,
-    onFullRefresh: () -> Unit
+    onOpenDefaultHomePicker: () -> Unit
 ) {
+    if (modal is LauncherModal.AppActions) {
+        val liveApp = allApps.firstOrNull { it.componentKey == modal.app.componentKey } ?: modal.app
+        AppActionsPopup(
+            app = liveApp,
+            isFavorite = liveApp.packageName in favoritePackages,
+            canUninstall = modal.canUninstall,
+            showAppIcons = settings.showAppIcons,
+            iconPackPackage = settings.iconPackPackage,
+            onDismiss = onDismiss,
+            onToggleFavorite = {
+                onToggleFavorite(liveApp)
+                onDismiss()
+            },
+            onOpenAppInfo = { onOpenAppInfo(liveApp) },
+            onUninstall = { onUninstallApp(liveApp) }
+        )
+        return
+    }
+
+    val settingsScrollState = rememberScrollState()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -96,7 +137,7 @@ fun ModalSheetOverlay(
     ) {
         when (modal) {
             is LauncherModal.ManageWidgets -> {
-                ModalHeader("Manage Widgets (${settings.widgetSlots.size})", onDismiss)
+                ModalHeader("Widgets (${settings.widgetSlots.size})", onNavigateBack)
                 InkySolidButton(
                     "+ Add Widget",
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -184,7 +225,7 @@ fun ModalSheetOverlay(
                     }
                 }
 
-                ModalHeader("Add Widget", onDismiss)
+                ModalHeader("Add Widget", onNavigateBack)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -251,7 +292,7 @@ fun ModalSheetOverlay(
             }
 
             is LauncherModal.IconPacks -> {
-                ModalHeader("Icon Pack", onDismiss)
+                ModalHeader("Icon Pack", onNavigateBack)
                 Text(
                     text = "Choose an ADW, Nova or Inkline pack. Missing icons use monochrome system icons.",
                     color = InkyColors.InkMuted,
@@ -282,7 +323,7 @@ fun ModalSheetOverlay(
             }
 
             is LauncherModal.Favorites -> {
-                ModalHeader("Favorites (${favoritePackages.size})", onDismiss)
+                ModalHeader("Favorites (${favoritePackages.size})", onNavigateBack)
                 Text(
                     text = "Tap an app to add or remove it.",
                     color = InkyColors.InkMuted,
@@ -332,21 +373,36 @@ fun ModalSheetOverlay(
                     .firstOrNull { it.packageName == settings.iconPackPackage }
                     ?.label
                     ?: if (settings.iconPackPackage != null) settings.iconPackPackage else "System (Monochrome)"
+                val widgetSummary = when (val count = settings.widgetSlots.size) {
+                    0 -> "No widgets"
+                    1 -> "1 widget"
+                    else -> "$count widgets"
+                }
+                val favoritesSummary = when (val count = favoritePackages.size) {
+                    0 -> "None selected"
+                    1 -> "1 app"
+                    else -> "$count apps"
+                }
 
-                ModalHeader("Inky Settings", onDismiss)
+                ModalHeader("Inky Settings", onNavigateBack)
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .verticalScroll(settingsScrollState)
+                        .padding(vertical = 4.dp)
                 ) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        InkyOutlinedButton("Widgets", onClick = onOpenWidgetManager)
-                        InkyOutlinedButton("Favorites", onClick = onOpenFavoritesPicker)
-                    }
-                    Box(Modifier.fillMaxWidth().height(0.5.dp).background(InkyColors.RuleSoft))
+                    SettingNavigationRow(
+                        title = "Widgets",
+                        subtitle = widgetSummary,
+                        onClick = onOpenWidgetManager
+                    )
+                    SettingNavigationRow(
+                        title = "Favorites",
+                        subtitle = favoritesSummary,
+                        onClick = onOpenFavoritesPicker
+                    )
+                    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(0.5.dp).background(InkyColors.RuleSoft))
                     SettingToggleRow(
                         title = "Show app icons",
                         subtitle = "",
@@ -354,25 +410,17 @@ fun ModalSheetOverlay(
                         onToggle = { onToggleShowAppIcons(!settings.showAppIcons) }
                     )
                     if (settings.showAppIcons) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onOpenIconPackPicker() }
-                                .padding(vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                                Text("Icon pack", color = InkyColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                                Text(activePackLabel, color = InkyColors.InkMuted, fontSize = 13.sp)
-                            }
-                            InkyOutlinedButton("Choose", onClick = onOpenIconPackPicker)
-                        }
+                        SettingNavigationRow(
+                            title = "Icon pack",
+                            subtitle = activePackLabel,
+                            onClick = onOpenIconPackPicker
+                        )
                     }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 4.dp),
+                            .heightIn(min = 56.dp)
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -398,7 +446,7 @@ fun ModalSheetOverlay(
                             }
                         }
                     }
-                    Box(Modifier.fillMaxWidth().height(0.5.dp).background(InkyColors.RuleSoft))
+                    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(0.5.dp).background(InkyColors.RuleSoft))
                     SettingToggleRow(
                         title = "Installed-only rail",
                         subtitle = "Hide empty letters for taller touch targets",
@@ -417,17 +465,129 @@ fun ModalSheetOverlay(
                         checked = settings.releaseVolumeOnAudio,
                         onToggle = { onToggleVolumeAudioRelease(!settings.releaseVolumeOnAudio) }
                     )
-                    Box(Modifier.fillMaxWidth().height(0.5.dp).background(InkyColors.RuleSoft))
-                    Text(
-                        text = "Missing an app? Unfreeze it in BOOX App Management.",
-                        color = InkyColors.InkMuted,
-                        fontSize = 13.sp
-                    )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        InkyOutlinedButton("Default Home", onClick = onOpenDefaultHomePicker)
-                        InkyOutlinedButton("Device Spike", onClick = onOpenDeviceSpike)
-                        InkyOutlinedButton("GC16 Refresh", onClick = onFullRefresh)
+                    if (!isDefaultHome) {
+                        Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(0.5.dp).background(InkyColors.RuleSoft))
+                        SettingNavigationRow(
+                            title = "Set default launcher",
+                            subtitle = "",
+                            onClick = onOpenDefaultHomePicker
+                        )
                     }
+                }
+            }
+
+            is LauncherModal.AppActions -> Unit
+        }
+    }
+}
+
+@Composable
+private fun AppActionsPopup(
+    app: AppEntry,
+    isFavorite: Boolean,
+    canUninstall: Boolean,
+    showAppIcons: Boolean,
+    iconPackPackage: String?,
+    onDismiss: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onOpenAppInfo: () -> Unit,
+    onUninstall: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(onClick = onDismiss)
+            .systemBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 24.dp),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        // White halo separates the crisp 2dp border from underlying list rows with zero grey dimming
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(InkyColors.Paper, RoundedCornerShape(10.dp))
+                .padding(3.dp)
+                .pointerInput(Unit) { detectTapGestures { } }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(2.dp, InkyColors.Ink, RoundedCornerShape(8.dp))
+                    .background(InkyColors.Paper, RoundedCornerShape(8.dp))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (showAppIcons) {
+                        AppIconBadge(
+                            entry = app,
+                            iconPackPackage = iconPackPackage,
+                            badgeSize = 32.dp
+                        )
+                        Spacer(Modifier.width(12.dp))
+                    }
+                    Text(
+                        text = app.label,
+                        color = InkyColors.Ink,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clickable(role = Role.Button, onClick = onDismiss),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = InkyIcons.Close,
+                            contentDescription = "Close",
+                            tint = InkyColors.Ink,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                Box(Modifier.fillMaxWidth().height(1.5.dp).background(InkyColors.Ink))
+
+                AppActionRow(
+                    icon = if (isFavorite) InkyIcons.Star else InkyIcons.StarOutline,
+                    label = if (isFavorite) "Remove from favorites" else "Add to favorites",
+                    onClick = onToggleFavorite
+                )
+
+                Box(
+                    Modifier
+                        .padding(horizontal = 16.dp)
+                        .fillMaxWidth()
+                        .height(0.5.dp)
+                        .background(InkyColors.RuleSoft)
+                )
+
+                AppActionRow(
+                    icon = InkyIcons.Info,
+                    label = "App info",
+                    onClick = onOpenAppInfo
+                )
+
+                if (canUninstall) {
+                    Box(
+                        Modifier
+                            .padding(horizontal = 16.dp)
+                            .fillMaxWidth()
+                            .height(0.5.dp)
+                            .background(InkyColors.RuleSoft)
+                    )
+                    AppActionRow(
+                        icon = InkyIcons.Trash,
+                        label = "Uninstall",
+                        onClick = onUninstall
+                    )
                 }
             }
         }
@@ -435,18 +595,114 @@ fun ModalSheetOverlay(
 }
 
 @Composable
-private fun ModalHeader(title: String, onClose: () -> Unit) {
+private fun AppActionRow(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = InkyColors.Ink,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(Modifier.width(14.dp))
+        Text(
+            text = label,
+            color = InkyColors.Ink,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun ModalHeader(title: String, onNavigateBack: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clickable(role = Role.Button, onClick = onNavigateBack),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = InkyIcons.ArrowBack,
+                contentDescription = "Back",
+                tint = InkyColors.Ink,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = title,
+            modifier = Modifier.weight(1f),
+            color = InkyColors.Ink,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+    Box(Modifier.fillMaxWidth().height(1.5.dp).background(InkyColors.Ink))
+}
+
+@Composable
+private fun SettingNavigationRow(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, modifier = Modifier.weight(1f), color = InkyColors.Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        InkyOutlinedButton("Close", onClick = onClose)
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(
+                text = title,
+                color = InkyColors.Ink,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (subtitle.isNotEmpty()) {
+                Text(
+                    text = subtitle,
+                    color = InkyColors.InkMuted,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Icon(
+            imageVector = InkyIcons.ChevronRight,
+            contentDescription = null,
+            tint = InkyColors.Ink,
+            modifier = Modifier.size(20.dp)
+        )
     }
-    Box(Modifier.fillMaxWidth().height(1.5.dp).background(InkyColors.Ink))
 }
 
 @Composable
@@ -459,8 +715,9 @@ private fun SettingToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 56.dp)
             .clickable(onClick = onToggle)
-            .padding(vertical = 4.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
