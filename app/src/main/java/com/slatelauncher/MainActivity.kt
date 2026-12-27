@@ -320,7 +320,7 @@ class MainActivity : ComponentActivity() {
 
         widgetDeckView = ComposeView(this)
         thumbZoneView = ComposeView(this)
-        railDividerView = View(this).apply { setBackgroundColor(AndroidColor.BLACK) }
+        railDividerView = View(this).apply { setBackgroundColor(AndroidColor.TRANSPARENT) }
         thumbRailView = ComposeView(this)
 
         slateLayout = SlateLayout(
@@ -330,7 +330,8 @@ class MainActivity : ComponentActivity() {
             railDivider = railDividerView,
             thumbRail = thumbRailView,
             railWidthPx = dp(44),
-            dividerWidthPx = dp(1)
+            dividerWidthPx = dp(10),
+            sectionGapPx = dp(14)
         ).apply {
             setBackgroundColor(AndroidColor.WHITE)
             layoutParams = FrameLayout.LayoutParams(
@@ -339,9 +340,16 @@ class MainActivity : ComponentActivity() {
             )
         }
 
+        val outerH = dp(12)
+        val outerV = dp(10)
         ViewCompat.setOnApplyWindowInsetsListener(slateLayout) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            v.setPadding(
+                bars.left + outerH,
+                bars.top + outerV,
+                bars.right + outerH,
+                bars.bottom + outerV
+            )
             insets
         }
 
@@ -724,7 +732,8 @@ private class SlateLayout(
     private val railDivider: View,
     private val thumbRail: View,
     private val railWidthPx: Int,
-    private val dividerWidthPx: Int
+    private val dividerWidthPx: Int,
+    private val sectionGapPx: Int
 ) : ViewGroup(context) {
     var leftHanded: Boolean = false
         set(value) {
@@ -747,8 +756,10 @@ private class SlateLayout(
         val innerW = (totalW - paddingLeft - paddingRight).coerceAtLeast(0)
         val innerH = (totalH - paddingTop - paddingBottom).coerceAtLeast(0)
 
-        val deckH = (innerH * 0.31f).toInt()
-        val lowerH = (innerH - deckH).coerceAtLeast(0)
+        val gapH = sectionGapPx.coerceAtMost(innerH)
+        val availableH = (innerH - gapH).coerceAtLeast(0)
+        val deckH = (availableH * 0.31f).toInt()
+        val lowerH = (availableH - deckH).coerceAtLeast(0)
         val railW = railWidthPx.coerceAtMost(innerW)
         val divW = dividerWidthPx.coerceAtMost((innerW - railW).coerceAtLeast(0))
         val zoneW = (innerW - railW - divW).coerceAtLeast(0)
@@ -780,10 +791,11 @@ private class SlateLayout(
 
         val deckH = widgetDeck.measuredHeight
         val lowerH = thumbZone.measuredHeight
-        val lowerTop = top + deckH
+        val deckBottom = top + deckH
+        val lowerTop = deckBottom + sectionGapPx
         val lowerBottom = lowerTop + lowerH
 
-        widgetDeck.layout(left, top, left + innerW, lowerTop)
+        widgetDeck.layout(left, top, left + innerW, deckBottom)
 
         if (leftHanded) {
             val railRight = left + thumbRail.measuredWidth

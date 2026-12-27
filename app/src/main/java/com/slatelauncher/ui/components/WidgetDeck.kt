@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -94,9 +95,12 @@ fun WidgetDeck(
         }
     } else Modifier
 
+    val deckShape = RoundedCornerShape(6.dp)
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .clip(deckShape)
+            .border(1.5.dp, SlateColors.Ink, deckShape)
             .background(SlateColors.Paper)
     ) {
         BoxWithConstraints(
@@ -275,12 +279,6 @@ fun WidgetDeck(
                 Icon(Icons.Outlined.Settings, "Settings", Modifier.size(22.dp), tint = SlateColors.Ink)
             }
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(2.dp)
-                .background(SlateColors.Ink)
-        )
     }
 }
 
