@@ -11,12 +11,10 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.LinearLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
@@ -66,7 +64,7 @@ class MainActivity : ComponentActivity() {
 
     // Separate Android View hosts for per-region e-ink refresh control
     private lateinit var rootContainer: FrameLayout
-    private lateinit var lowerRow: LinearLayout
+    private lateinit var slateLayout: SlateLayout
     private lateinit var widgetDeckView: ComposeView
     private lateinit var thumbZoneView: ComposeView
     private lateinit var thumbRailView: ComposeView
@@ -183,8 +181,30 @@ class MainActivity : ComponentActivity() {
             )
         }
 
-        val mainColumn = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        // 1. Full-width Top Widget Deck View (~33% of screen)
+        widgetDeckView = ComposeView(this)
+
+        // 2. Bottom Thumb Zone + Divider + 28-Slot Thumb Rail strictly below Widget Deck
+        thumbZoneView = ComposeView(this)
+        railDividerView = View(this).apply { setBackgroundColor(AndroidColor.BLACK) }
+        thumbRailView = ComposeView(this)
+
+        // 3. Bottom Dock View (Search | Recent | Quick Note)
+        bottomDockView = ComposeView(this)
+
+        // Custom exact-measure ViewGroup: guarantees MeasureSpec.EXACTLY for every ComposeView
+        // (prevents LinearLayout weight UNSPECIFIED passes from crashing scrollable Compose lists).
+        slateLayout = SlateLayout(
+            context = this,
+            widgetDeck = widgetDeckView,
+            thumbZone = thumbZoneView,
+            railDivider = railDividerView,
+            thumbRail = thumbRailView,
+            bottomDock = bottomDockView,
+            railWidthPx = dp(36),
+            dividerWidthPx = dp(2),
+            dockHeightPx = dp(48)
+        ).apply {
             setBackgroundColor(AndroidColor.WHITE)
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -193,78 +213,11 @@ class MainActivity : ComponentActivity() {
         }
 
         // Apply system bar padding cleanly without translucent overlap
-        ViewCompat.setOnApplyWindowInsetsListener(mainColumn) { v, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(slateLayout) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
-
-        // 1. Full-width Top Widget Deck View (~32% of screen)
-        widgetDeckView = ComposeView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-                0.33f
-            )
-        }
-
-        // 2. Lower Container holding ThumbZone + ThumbRail + FixedLoupe strictly below Widget Deck
-        val lowerStack = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-                0.67f
-            )
-        }
-
-        lowerRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        }
-
-        thumbZoneView = ComposeView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                0,
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                1f
-            )
-        }
-
-        railDividerView = View(this).apply {
-            setBackgroundColor(AndroidColor.BLACK)
-            layoutParams = LinearLayout.LayoutParams(
-                dp(2),
-                LinearLayout.LayoutParams.MATCH_PARENT
-            )
-        }
-
-        thumbRailView = ComposeView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                dp(36),
-                LinearLayout.LayoutParams.MATCH_PARENT
-            )
-        }
-
-        lowerRow.addView(thumbZoneView)
-        lowerRow.addView(railDividerView)
-        lowerRow.addView(thumbRailView)
-
-        lowerStack.addView(lowerRow)
-
-        // 4. Bottom Dock View (Search | Recent | Quick Note)
-        bottomDockView = ComposeView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        }
-
-        mainColumn.addView(widgetDeckView)
-        mainColumn.addView(lowerStack)
-        mainColumn.addView(bottomDockView)
 
         // Modal overlay view (Cover / Search / Recent / Settings)
         modalOverlayView = ComposeView(this).apply {
@@ -285,22 +238,13 @@ class MainActivity : ComponentActivity() {
             )
         }
 
-        rootContainer.addView(mainColumn)
+        rootContainer.addView(slateLayout)
         rootContainer.addView(modalOverlayView)
         rootContainer.addView(flashOverlayView)
     }
 
     private fun applyHandednessOrder(leftHanded: Boolean) {
-        lowerRow.removeAllViews()
-        if (leftHanded) {
-            lowerRow.addView(thumbRailView)
-            lowerRow.addView(railDividerView)
-            lowerRow.addView(thumbZoneView)
-        } else {
-            lowerRow.addView(thumbZoneView)
-            lowerRow.addView(railDividerView)
-            lowerRow.addView(thumbRailView)
-        }
+        slateLayout.leftHanded = leftHanded
     }
 
     private fun resolvePinnedApps(allApps: List<AppEntry>, settings: LauncherSettings): List<AppEntry> {
@@ -585,5 +529,109 @@ class MainActivity : ComponentActivity() {
             allApps.filter { it.bucketKey == activeLetterKey }.getOrNull(focusIndex)
         }
         if (target != null) launchEntry(target)
+    }
+}
+
+/**
+ * Exact-measurement root ViewGroup hosting the separate e-ink ComposeViews:
+ * - Full-width WidgetDeck at top (~33% of usable height)
+ * - ThumbZone + divider + ThumbRail strictly below WidgetDeck
+ * - Full-width BottomDock at the bottom
+ *
+ * Every child is measured with MeasureSpec.EXACTLY so scrollable Compose lists never encounter
+ * LinearLayout's UNSPECIFIED pre-measure pass.
+ */
+private class SlateLayout(
+    context: Context,
+    private val widgetDeck: View,
+    private val thumbZone: View,
+    private val railDivider: View,
+    private val thumbRail: View,
+    private val bottomDock: View,
+    private val railWidthPx: Int,
+    private val dividerWidthPx: Int,
+    private val dockHeightPx: Int
+) : ViewGroup(context) {
+    var leftHanded: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                requestLayout()
+            }
+        }
+
+    init {
+        addView(widgetDeck)
+        addView(thumbZone)
+        addView(railDivider)
+        addView(thumbRail)
+        addView(bottomDock)
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val totalW = MeasureSpec.getSize(widthMeasureSpec)
+        val totalH = MeasureSpec.getSize(heightMeasureSpec)
+        val innerW = (totalW - paddingLeft - paddingRight).coerceAtLeast(0)
+        val innerH = (totalH - paddingTop - paddingBottom).coerceAtLeast(0)
+
+        val dockH = dockHeightPx.coerceAtMost(innerH)
+        val contentH = (innerH - dockH).coerceAtLeast(0)
+        val deckH = (contentH * 0.33f).toInt()
+        val lowerH = (contentH - deckH).coerceAtLeast(0)
+        val railW = railWidthPx.coerceAtMost(innerW)
+        val divW = dividerWidthPx.coerceAtMost((innerW - railW).coerceAtLeast(0))
+        val zoneW = (innerW - railW - divW).coerceAtLeast(0)
+
+        widgetDeck.measure(
+            MeasureSpec.makeMeasureSpec(innerW, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(deckH, MeasureSpec.EXACTLY)
+        )
+        thumbZone.measure(
+            MeasureSpec.makeMeasureSpec(zoneW, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(lowerH, MeasureSpec.EXACTLY)
+        )
+        railDivider.measure(
+            MeasureSpec.makeMeasureSpec(divW, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(lowerH, MeasureSpec.EXACTLY)
+        )
+        thumbRail.measure(
+            MeasureSpec.makeMeasureSpec(railW, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(lowerH, MeasureSpec.EXACTLY)
+        )
+        bottomDock.measure(
+            MeasureSpec.makeMeasureSpec(innerW, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(dockH, MeasureSpec.EXACTLY)
+        )
+
+        setMeasuredDimension(totalW, totalH)
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val left = paddingLeft
+        val top = paddingTop
+        val innerW = (r - l - paddingLeft - paddingRight).coerceAtLeast(0)
+
+        val deckH = widgetDeck.measuredHeight
+        val lowerH = thumbZone.measuredHeight
+        val lowerTop = top + deckH
+        val dockTop = lowerTop + lowerH
+
+        widgetDeck.layout(left, top, left + innerW, lowerTop)
+
+        if (leftHanded) {
+            val railRight = left + thumbRail.measuredWidth
+            val divRight = railRight + railDivider.measuredWidth
+            thumbRail.layout(left, lowerTop, railRight, dockTop)
+            railDivider.layout(railRight, lowerTop, divRight, dockTop)
+            thumbZone.layout(divRight, lowerTop, left + innerW, dockTop)
+        } else {
+            val zoneRight = left + thumbZone.measuredWidth
+            val divRight = zoneRight + railDivider.measuredWidth
+            thumbZone.layout(left, lowerTop, zoneRight, dockTop)
+            railDivider.layout(zoneRight, lowerTop, divRight, dockTop)
+            thumbRail.layout(divRight, lowerTop, left + innerW, dockTop)
+        }
+
+        bottomDock.layout(left, dockTop, left + innerW, dockTop + bottomDock.measuredHeight)
     }
 }
