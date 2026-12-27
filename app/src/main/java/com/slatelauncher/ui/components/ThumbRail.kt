@@ -26,16 +26,16 @@ import com.slatelauncher.domain.RailResolver
 import com.slatelauncher.ui.theme.SlateColors
 
 /**
- * 28-slot (★, A–Z, #) individual thumb rail anchored strictly below the Widget Deck.
+ * 29-slot (★, ↺, A–Z, #) individual thumb rail anchored strictly below the Widget Deck.
  *
  * - Pure 1-bit white/black surface (no grey fills to avoid fast-mode dithering/ghosting).
  * - Excludes its full rect from Android 16 edge Back gestures (exempt from 200dp cap as HOME).
  * - Updates the app list live on finger-down and as you scrub vertically, emitting only when
- *   the resolved populated key actually changes.
+ *   the resolved key actually changes.
  */
 @Composable
 fun ThumbRail(
-    activeLetterKey: String?,
+    activeRailKey: String,
     populatedKeys: Set<String>,
     installedOnly: Boolean,
     onSelectKey: (String) -> Unit
@@ -81,9 +81,9 @@ fun ThumbRail(
             }
     ) {
         slots.forEach { slot ->
-            val isHome = slot == RailResolver.HOME_KEY
-            val isEmpty = !isHome && slot !in populatedKeys
-            val isSelected = (isHome && activeLetterKey == null) || (!isHome && activeLetterKey == slot)
+            val isSpecial = slot == RailResolver.HOME_KEY || slot == RailResolver.RECENT_KEY
+            val isEmpty = !isSpecial && slot !in populatedKeys
+            val isSelected = activeRailKey == slot
 
             Box(
                 modifier = Modifier
@@ -100,7 +100,7 @@ fun ThumbRail(
                         else -> SlateColors.Ink
                     },
                     fontSize = when {
-                        isHome -> 12.sp
+                        isSpecial -> 12.sp
                         installedOnly -> 11.sp
                         isEmpty -> 9.sp
                         else -> 10.sp
@@ -109,7 +109,7 @@ fun ThumbRail(
                     maxLines = 1
                 )
             }
-            if (isHome) {
+            if (slot == RailResolver.RECENT_KEY) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

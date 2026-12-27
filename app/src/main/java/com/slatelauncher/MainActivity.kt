@@ -37,7 +37,6 @@ import com.slatelauncher.domain.HardwareFocusController
 import com.slatelauncher.domain.RailResolver
 import com.slatelauncher.eink.EpdRefreshController
 import com.slatelauncher.eink.OnyxEpdRefreshController
-import com.slatelauncher.ui.components.BottomDock
 import com.slatelauncher.ui.components.LauncherModal
 import com.slatelauncher.ui.components.ModalSheetOverlay
 import com.slatelauncher.ui.components.ThumbRail
@@ -52,8 +51,9 @@ import java.time.LocalDateTime
 /**
  * Slate Home Launcher Activity.
  *
- * Uses separate Android View hosts (WidgetDeckView, ThumbZoneView, ThumbRailView, FixedLoupeView)
- * so BOOX per-View Onyx EPD refresh modes can target fast vs. quality regions independently.
+ * Uses separate Android View hosts (WidgetDeckView, ThumbZoneView, ThumbRailView)
+ * inside an exact-measure ViewGroup so BOOX per-View Onyx EPD refresh modes work cleanly
+ * and scrollable Compose lists never see UNSPECIFIED constraints.
  */
 class MainActivity : ComponentActivity() {
     private lateinit var appRepository: AppRepository
@@ -70,13 +70,12 @@ class MainActivity : ComponentActivity() {
     private lateinit var thumbZoneView: ComposeView
     private lateinit var thumbRailView: ComposeView
     private lateinit var railDividerView: View
-    private lateinit var bottomDockView: ComposeView
     private lateinit var modalOverlayView: ComposeView
     private lateinit var flashOverlayView: View
 
     // Reactive UI state
     private var activeWidgetTab by mutableStateOf(WidgetTab.TODAY)
-    private var activeLetterKey by mutableStateOf<String?>(null)
+    private var activeRailKey by mutableStateOf(RailResolver.HOME_KEY)
     private var focusIndex by mutableIntStateOf(HardwareFocusController.IDLE_FOCUS)
     private var activeModal by mutableStateOf<LauncherModal?>(null)
     private var statusBanner by mutableStateOf<String?>(null)
@@ -119,6 +118,9 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             launcherPrefs.settings.collect { settings ->
                 settingsFlow.value = settings
+                if (frozenRecentPackages.isEmpty() && settings.recentPackages.isNotEmpty()) {
+                    frozenRecentPackages = settings.recentPackages
+                }
                 appRepository.setIgnoreLeadingThe(settings.ignoreLeadingThe)
                 applyHandednessOrder(settings.leftHanded)
             }
@@ -129,8 +131,8 @@ class MainActivity : ComponentActivity() {
             override fun handleOnBackPressed() {
                 when {
                     activeModal != null -> closeModal()
-                    activeLetterKey != null -> {
-                        activeLetterKey = null
+                    activeRailKey != RailResolver.HOME_KEY -> {
+                        activeRailKey = RailResolver.HOME_KEY
                         focusIndex = HardwareFocusController.IDLE_FOCUS
                     }
                 }
@@ -162,8 +164,8 @@ class MainActivity : ComponentActivity() {
             unregisterReceiver(timeTickReceiver)
             timeReceiverRegistered = false
         }
-        // Reset to ★ in onStop so returning Home paints cleanly once instead of flashing an old letter
-        activeLetterKey = null
+        // Reset to ★ in onStop so returning Home paints cleanly once
+        activeRailKey = RailResolver.HOME_KEY
         focusIndex = HardwareFocusController.IDLE_FOCUS
         activeModal = null
     }
@@ -175,10 +177,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // Pressing Home returns cleanly to ★ and closes overlays
-        activeLetterKey = null
+        activeRailKey = RailResolver.HOME_KEY
         focusIndex = HardwareFocusController.IDLE_FOCUS
-        activeModal = null
+        closeModal()
     }
 
     private fun refreshCalendar() {
@@ -196,29 +197,19 @@ class MainActivity : ComponentActivity() {
             )
         }
 
-        // 1. Full-width Top Widget Deck View (~33% of screen)
         widgetDeckView = ComposeView(this)
-
-        // 2. Bottom Thumb Zone + Divider + 28-Slot Thumb Rail strictly below Widget Deck
         thumbZoneView = ComposeView(this)
         railDividerView = View(this).apply { setBackgroundColor(AndroidColor.BLACK) }
         thumbRailView = ComposeView(this)
 
-        // 3. Bottom Dock View (Search | Recent | Quick Note)
-        bottomDockView = ComposeView(this)
-
-        // Custom exact-measure ViewGroup: guarantees MeasureSpec.EXACTLY for every ComposeView
-        // (prevents LinearLayout weight UNSPECIFIED passes from crashing scrollable Compose lists).
         slateLayout = SlateLayout(
             context = this,
             widgetDeck = widgetDeckView,
             thumbZone = thumbZoneView,
             railDivider = railDividerView,
             thumbRail = thumbRailView,
-            bottomDock = bottomDockView,
             railWidthPx = dp(36),
-            dividerWidthPx = dp(2),
-            dockHeightPx = dp(48)
+            dividerWidthPx = dp(2)
         ).apply {
             setBackgroundColor(AndroidColor.WHITE)
             layoutParams = FrameLayout.LayoutParams(
@@ -227,14 +218,12 @@ class MainActivity : ComponentActivity() {
             )
         }
 
-        // Apply system bar padding cleanly without translucent overlap
         ViewCompat.setOnApplyWindowInsetsListener(slateLayout) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
 
-        // Modal overlay view (Cover / Search / Recent / Settings)
         modalOverlayView = ComposeView(this).apply {
             visibility = View.GONE
             layoutParams = FrameLayout.LayoutParams(
@@ -243,7 +232,6 @@ class MainActivity : ComponentActivity() {
             )
         }
 
-        // Generic GC16 flash fallback overlay
         flashOverlayView = View(this).apply {
             setBackgroundColor(AndroidColor.BLACK)
             visibility = View.GONE
@@ -269,6 +257,11 @@ class MainActivity : ComponentActivity() {
             .filter { it.packageName in favoriteSet }
             .distinctBy { it.componentKey }
             .sortedWith(compareBy<AppEntry> { it.bucketKey == "#" }.thenBy { it.sortKey }.thenBy { it.label })
+    }
+
+    private fun resolveRecentApps(allApps: List<AppEntry>): List<AppEntry> {
+        val byPkg = allApps.associateBy { it.packageName }
+        return frozenRecentPackages.mapNotNull { byPkg[it] }
     }
 
     private fun showBanner(message: String) {
@@ -335,9 +328,7 @@ class MainActivity : ComponentActivity() {
                             "NEXT" -> sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
                         }
                     },
-                    onOpenDeviceSpike = {
-                        startActivity(Intent(this, DeviceSpikeActivity::class.java))
-                    }
+                    onOpenSettings = { toggleModal(LauncherModal.Settings) }
                 )
             }
         }
@@ -347,12 +338,16 @@ class MainActivity : ComponentActivity() {
                 val allApps by appRepository.apps.collectAsState()
                 val settings by settingsFlow.collectAsState()
                 val favorites = resolveFavoriteApps(allApps, settings)
+                val recents = resolveRecentApps(allApps)
                 val favoritePackages = settings.pinnedPackages.toSet()
-                val letterApps = activeLetterKey?.let { key -> allApps.filter { it.bucketKey == key } }.orEmpty()
+                val letterApps = if (activeRailKey != RailResolver.HOME_KEY && activeRailKey != RailResolver.RECENT_KEY) {
+                    allApps.filter { it.bucketKey == activeRailKey }
+                } else emptyList()
 
                 ThumbZone(
-                    activeLetterKey = activeLetterKey,
+                    activeRailKey = activeRailKey,
                     favoriteApps = favorites,
+                    recentApps = recents,
                     favoritePackages = favoritePackages,
                     letterApps = letterApps,
                     focusIndex = focusIndex,
@@ -371,31 +366,13 @@ class MainActivity : ComponentActivity() {
                 val populated = allApps.map { it.bucketKey }.toSet()
 
                 ThumbRail(
-                    activeLetterKey = activeLetterKey,
+                    activeRailKey = activeRailKey,
                     populatedKeys = populated,
                     installedOnly = settings.installedOnlyRail,
                     onSelectKey = { resolved ->
-                        activeModal = null
-                        modalOverlayView.visibility = View.GONE
-                        activeLetterKey = if (resolved == RailResolver.HOME_KEY) null else resolved
+                        closeModal()
+                        activeRailKey = resolved
                         focusIndex = HardwareFocusController.IDLE_FOCUS
-                    }
-                )
-            }
-        }
-
-        bottomDockView.setContent {
-            SlateTheme {
-                BottomDock(
-                    activeModal = activeModal,
-                    onSearch = {
-                        toggleModal(LauncherModal.Search)
-                    },
-                    onRecent = {
-                        toggleModal(LauncherModal.Recent)
-                    },
-                    onQuickNote = {
-                        startActivity(Intent(this, QuickNoteActivity::class.java))
                     }
                 )
             }
@@ -406,15 +383,12 @@ class MainActivity : ComponentActivity() {
                 val modal = activeModal
                 val allApps by appRepository.apps.collectAsState()
                 val settings by settingsFlow.collectAsState()
-                val byPkg = allApps.associateBy { it.packageName }
-                val recentApps = frozenRecentPackages.mapNotNull { byPkg[it] }
                 val favoritePackages = settings.pinnedPackages.toSet()
 
                 if (modal != null) {
                     ModalSheetOverlay(
                         modal = modal,
                         allApps = allApps,
-                        recentApps = recentApps,
                         favoritePackages = favoritePackages,
                         settings = settings,
                         onDismiss = { closeModal() },
@@ -426,6 +400,14 @@ class MainActivity : ComponentActivity() {
                         onOpenFavoritesPicker = {
                             activeModal = LauncherModal.Favorites
                             modalOverlayView.visibility = View.VISIBLE
+                        },
+                        onOpenSearch = {
+                            activeModal = LauncherModal.Search
+                            modalOverlayView.visibility = View.VISIBLE
+                        },
+                        onOpenQuickNote = {
+                            closeModal()
+                            startActivity(Intent(this, QuickNoteActivity::class.java))
                         },
                         onToggleInstalledOnly = { v -> lifecycleScope.launch { launcherPrefs.setInstalledOnlyRail(v) } },
                         onToggleLeftHanded = { v -> lifecycleScope.launch { launcherPrefs.setLeftHanded(v) } },
@@ -495,7 +477,7 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_VOLUME_UP -> {
                 longPressConsumed = true
                 closeModal()
-                activeLetterKey = null
+                activeRailKey = RailResolver.HOME_KEY
                 focusIndex = HardwareFocusController.IDLE_FOCUS
                 true
             }
@@ -518,21 +500,27 @@ class MainActivity : ComponentActivity() {
     private fun stepFocusBy(delta: Int) {
         val allApps = appRepository.apps.value
         val settings = settingsFlow.value
-        val key = activeLetterKey
-        if (key == null) {
-            val favorites = resolveFavoriteApps(allApps, settings)
-            focusIndex = HardwareFocusController.stepHome(focusIndex, favorites.size, delta)
-        } else {
-            val populated = allApps.map { it.bucketKey }.toSet()
-            val result = HardwareFocusController.stepLetter(
-                currentKey = key,
-                currentFocus = focusIndex,
-                populatedKeys = populated,
-                countForKey = { k -> allApps.count { it.bucketKey == k } },
-                delta = delta
-            )
-            activeLetterKey = result.activeKey
-            focusIndex = result.focusIndex
+        when (activeRailKey) {
+            RailResolver.HOME_KEY -> {
+                val favorites = resolveFavoriteApps(allApps, settings)
+                focusIndex = HardwareFocusController.stepHome(focusIndex, favorites.size, delta)
+            }
+            RailResolver.RECENT_KEY -> {
+                val recents = resolveRecentApps(allApps)
+                focusIndex = HardwareFocusController.stepHome(focusIndex, recents.size, delta)
+            }
+            else -> {
+                val populated = allApps.map { it.bucketKey }.toSet()
+                val result = HardwareFocusController.stepLetter(
+                    currentKey = activeRailKey,
+                    currentFocus = focusIndex,
+                    populatedKeys = populated,
+                    countForKey = { k -> allApps.count { it.bucketKey == k } },
+                    delta = delta
+                )
+                activeRailKey = result.activeKey ?: RailResolver.HOME_KEY
+                focusIndex = result.focusIndex
+            }
         }
     }
 
@@ -540,10 +528,10 @@ class MainActivity : ComponentActivity() {
         if (focusIndex == HardwareFocusController.IDLE_FOCUS) return
         val allApps = appRepository.apps.value
         val settings = settingsFlow.value
-        val target = if (activeLetterKey == null) {
-            resolveFavoriteApps(allApps, settings).getOrNull(focusIndex)
-        } else {
-            allApps.filter { it.bucketKey == activeLetterKey }.getOrNull(focusIndex)
+        val target = when (activeRailKey) {
+            RailResolver.HOME_KEY -> resolveFavoriteApps(allApps, settings).getOrNull(focusIndex)
+            RailResolver.RECENT_KEY -> resolveRecentApps(allApps).getOrNull(focusIndex)
+            else -> allApps.filter { it.bucketKey == activeRailKey }.getOrNull(focusIndex)
         }
         if (target != null) launchEntry(target)
     }
@@ -551,12 +539,8 @@ class MainActivity : ComponentActivity() {
 
 /**
  * Exact-measurement root ViewGroup hosting the separate e-ink ComposeViews:
- * - Full-width WidgetDeck at top (~33% of usable height)
- * - ThumbZone + divider + ThumbRail strictly below WidgetDeck
- * - Full-width BottomDock at the bottom
- *
- * Every child is measured with MeasureSpec.EXACTLY so scrollable Compose lists never encounter
- * LinearLayout's UNSPECIFIED pre-measure pass.
+ * - Full-width WidgetDeck at top (~31% of usable height)
+ * - ThumbZone + divider + ThumbRail extending cleanly all the way to the bottom inset
  */
 private class SlateLayout(
     context: Context,
@@ -564,10 +548,8 @@ private class SlateLayout(
     private val thumbZone: View,
     private val railDivider: View,
     private val thumbRail: View,
-    private val bottomDock: View,
     private val railWidthPx: Int,
-    private val dividerWidthPx: Int,
-    private val dockHeightPx: Int
+    private val dividerWidthPx: Int
 ) : ViewGroup(context) {
     var leftHanded: Boolean = false
         set(value) {
@@ -582,7 +564,6 @@ private class SlateLayout(
         addView(thumbZone)
         addView(railDivider)
         addView(thumbRail)
-        addView(bottomDock)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -591,10 +572,8 @@ private class SlateLayout(
         val innerW = (totalW - paddingLeft - paddingRight).coerceAtLeast(0)
         val innerH = (totalH - paddingTop - paddingBottom).coerceAtLeast(0)
 
-        val dockH = dockHeightPx.coerceAtMost(innerH)
-        val contentH = (innerH - dockH).coerceAtLeast(0)
-        val deckH = (contentH * 0.33f).toInt()
-        val lowerH = (contentH - deckH).coerceAtLeast(0)
+        val deckH = (innerH * 0.31f).toInt()
+        val lowerH = (innerH - deckH).coerceAtLeast(0)
         val railW = railWidthPx.coerceAtMost(innerW)
         val divW = dividerWidthPx.coerceAtMost((innerW - railW).coerceAtLeast(0))
         val zoneW = (innerW - railW - divW).coerceAtLeast(0)
@@ -615,10 +594,6 @@ private class SlateLayout(
             MeasureSpec.makeMeasureSpec(railW, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(lowerH, MeasureSpec.EXACTLY)
         )
-        bottomDock.measure(
-            MeasureSpec.makeMeasureSpec(innerW, MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(dockH, MeasureSpec.EXACTLY)
-        )
 
         setMeasuredDimension(totalW, totalH)
     }
@@ -631,24 +606,22 @@ private class SlateLayout(
         val deckH = widgetDeck.measuredHeight
         val lowerH = thumbZone.measuredHeight
         val lowerTop = top + deckH
-        val dockTop = lowerTop + lowerH
+        val lowerBottom = lowerTop + lowerH
 
         widgetDeck.layout(left, top, left + innerW, lowerTop)
 
         if (leftHanded) {
             val railRight = left + thumbRail.measuredWidth
             val divRight = railRight + railDivider.measuredWidth
-            thumbRail.layout(left, lowerTop, railRight, dockTop)
-            railDivider.layout(railRight, lowerTop, divRight, dockTop)
-            thumbZone.layout(divRight, lowerTop, left + innerW, dockTop)
+            thumbRail.layout(left, lowerTop, railRight, lowerBottom)
+            railDivider.layout(railRight, lowerTop, divRight, lowerBottom)
+            thumbZone.layout(divRight, lowerTop, left + innerW, lowerBottom)
         } else {
             val zoneRight = left + thumbZone.measuredWidth
             val divRight = zoneRight + railDivider.measuredWidth
-            thumbZone.layout(left, lowerTop, zoneRight, dockTop)
-            railDivider.layout(zoneRight, lowerTop, divRight, dockTop)
-            thumbRail.layout(divRight, lowerTop, left + innerW, dockTop)
+            thumbZone.layout(left, lowerTop, zoneRight, lowerBottom)
+            railDivider.layout(zoneRight, lowerTop, divRight, lowerBottom)
+            thumbRail.layout(divRight, lowerTop, left + innerW, lowerBottom)
         }
-
-        bottomDock.layout(left, dockTop, left + innerW, dockTop + bottomDock.measuredHeight)
     }
 }

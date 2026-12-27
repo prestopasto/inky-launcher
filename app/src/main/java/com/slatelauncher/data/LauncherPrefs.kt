@@ -97,7 +97,7 @@ class LauncherPrefs(private val context: Context) {
     suspend fun recordLaunch(packageName: String, isReadingApp: Boolean) {
         context.slateDataStore.edit { prefs ->
             val recent = decodeList(prefs[Keys.RECENT_PACKAGES]).filterNot { it == packageName }
-            prefs[Keys.RECENT_PACKAGES] = encodeList((listOf(packageName) + recent).take(3))
+            prefs[Keys.RECENT_PACKAGES] = encodeList((listOf(packageName) + recent).take(6))
             if (isReadingApp) {
                 prefs[Keys.LAST_READING_PACKAGE] = packageName
             }

@@ -10,13 +10,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,55 +39,8 @@ import com.slatelauncher.data.AppEntry
 import com.slatelauncher.data.LauncherSettings
 import com.slatelauncher.ui.theme.SlateColors
 
-@Composable
-fun BottomDock(
-    activeModal: LauncherModal?,
-    onSearch: () -> Unit,
-    onRecent: () -> Unit,
-    onQuickNote: () -> Unit
-) {
-    Column(modifier = Modifier.fillMaxWidth().background(SlateColors.Paper)) {
-        Box(Modifier.fillMaxWidth().height(1.5.dp).background(SlateColors.Ink))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(46.dp)
-        ) {
-            DockCell("Search", active = activeModal is LauncherModal.Search, onClick = onSearch, modifier = Modifier.weight(1f))
-            Box(Modifier.width(1.dp).fillMaxHeight().background(SlateColors.Ink))
-            DockCell("Recent", active = activeModal is LauncherModal.Recent, onClick = onRecent, modifier = Modifier.weight(1f))
-            Box(Modifier.width(1.dp).fillMaxHeight().background(SlateColors.Ink))
-            DockCell("Quick Note", active = false, onClick = onQuickNote, modifier = Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun DockCell(
-    label: String,
-    active: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .fillMaxHeight()
-            .background(if (active) SlateColors.Ink else SlateColors.Paper)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            color = if (active) SlateColors.Paper else SlateColors.Ink,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
-}
-
 sealed interface LauncherModal {
     data object Search : LauncherModal
-    data object Recent : LauncherModal
     data object Settings : LauncherModal
     data object Favorites : LauncherModal
 }
@@ -99,13 +50,14 @@ sealed interface LauncherModal {
 fun ModalSheetOverlay(
     modal: LauncherModal,
     allApps: List<AppEntry>,
-    recentApps: List<AppEntry>,
     favoritePackages: Set<String>,
     settings: LauncherSettings,
     onDismiss: () -> Unit,
     onLaunchApp: (AppEntry) -> Unit,
     onToggleFavorite: (AppEntry) -> Unit,
     onOpenFavoritesPicker: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenQuickNote: () -> Unit,
     onToggleInstalledOnly: (Boolean) -> Unit,
     onToggleLeftHanded: (Boolean) -> Unit,
     onToggleVolumeAudioRelease: (Boolean) -> Unit,
@@ -166,29 +118,9 @@ fun ModalSheetOverlay(
                 }
             }
 
-            is LauncherModal.Recent -> {
-                ModalHeader("Recent (frozen on Home)", onDismiss)
-                Column(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.Bottom
-                ) {
-                    if (recentApps.isEmpty()) {
-                        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                            Text("Launch apps to populate Recent", color = SlateColors.InkMuted, fontSize = 14.sp)
-                        }
-                    } else {
-                        recentApps.forEach { app ->
-                            ModalAppRow(app.label, if (app.packageName in favoritePackages) "★" else "Recent") {
-                                onLaunchApp(app)
-                            }
-                        }
-                    }
-                }
-            }
-
             is LauncherModal.Search -> {
                 var query by remember { mutableStateOf("") }
-                ModalHeader("Search & Launcher", onDismiss)
+                ModalHeader("Search Apps", onDismiss)
 
                 Box(
                     modifier = Modifier
@@ -212,8 +144,8 @@ fun ModalSheetOverlay(
 
                 val matches = remember(query, allApps) {
                     val trimmed = query.trim()
-                    if (trimmed.isEmpty()) allApps.take(7)
-                    else allApps.filter { it.label.contains(trimmed, ignoreCase = true) }.take(8)
+                    if (trimmed.isEmpty()) allApps.take(8)
+                    else allApps.filter { it.label.contains(trimmed, ignoreCase = true) }.take(10)
                 }
 
                 Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -275,6 +207,12 @@ fun ModalSheetOverlay(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SlateOutlinedButton("Favorites", onClick = onOpenFavoritesPicker)
+                        SlateOutlinedButton("Search", onClick = onOpenSearch)
+                        SlateOutlinedButton("Quick Note", onClick = onOpenQuickNote)
+                    }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
                     SettingToggleRow(
                         title = "Installed-only rail",
                         subtitle = "Hide empty letters for taller touch targets",
@@ -300,9 +238,9 @@ fun ModalSheetOverlay(
                         fontSize = 12.sp
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SlateOutlinedButton("Favorites", onClick = onOpenFavoritesPicker)
                         SlateOutlinedButton("Default Home", onClick = onOpenDefaultHomePicker)
                         SlateOutlinedButton("Device Spike", onClick = onOpenDeviceSpike)
+                        SlateOutlinedButton("GC16 Refresh", onClick = onFullRefresh)
                     }
                 }
             }
@@ -323,23 +261,6 @@ private fun ModalHeader(title: String, onClose: () -> Unit) {
         SlateOutlinedButton("Close", onClick = onClose)
     }
     Box(Modifier.fillMaxWidth().height(1.5.dp).background(SlateColors.Ink))
-}
-
-@Composable
-private fun ModalAppRow(label: String, trailing: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, color = SlateColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(trailing, color = SlateColors.InkMuted, fontSize = 12.sp)
-    }
-    Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
 }
 
 @Composable

@@ -59,7 +59,7 @@ fun WidgetDeck(
     onLaunchApp: (AppEntry) -> Unit,
     onToggleTask: (Long) -> Unit,
     onMediaAction: (String) -> Unit,
-    onOpenDeviceSpike: () -> Unit
+    onOpenSettings: () -> Unit
 ) {
     var dragAccum by remember { mutableFloatStateOf(0f) }
 
@@ -95,7 +95,7 @@ fun WidgetDeck(
                     now = now,
                     calendarState = calendarState,
                     onRequestCalendarPermission = onRequestCalendarPermission,
-                    onOpenDeviceSpike = onOpenDeviceSpike
+                    onOpenSettings = onOpenSettings
                 )
                 WidgetTab.READING -> ReadingWidget(
                     lastReadingApp = lastReadingApp,
@@ -171,7 +171,7 @@ private fun TodayWidget(
     now: LocalDateTime,
     calendarState: CalendarState,
     onRequestCalendarPermission: () -> Unit,
-    onOpenDeviceSpike: () -> Unit
+    onOpenSettings: () -> Unit
 ) {
     val timeText = remember(now) { now.format(DateTimeFormatter.ofPattern("h:mm")) }
     val dateText = remember(now) { now.format(DateTimeFormatter.ofPattern("EEEE, MMM d")) }
@@ -203,22 +203,15 @@ private fun TodayWidget(
                 )
             }
 
-            Column(
-                horizontalAlignment = Alignment.End,
-                modifier = Modifier.clickable { onOpenDeviceSpike() }
-            ) {
-                Text(
-                    text = "Palma 3",
-                    color = SlateColors.Ink,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Device Spike ↗",
-                    color = SlateColors.InkMuted,
-                    fontSize = 11.sp
-                )
-            }
+            Text(
+                text = "Settings",
+                color = SlateColors.InkMuted,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clickable { onOpenSettings() }
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
+            )
         }
 
         Column(modifier = Modifier.fillMaxWidth()) {

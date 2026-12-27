@@ -1,13 +1,14 @@
 package com.slatelauncher.domain
 
 /**
- * Pure 28-slot (★, A–Z, #) thumb-rail resolver.
+ * Pure 29-slot (★, ↺, A–Z, #) thumb-rail resolver.
  *
- * Keeps all 28 glyphs at fixed visual slots for muscle memory while expanding
+ * Keeps all glyphs at fixed visual slots for muscle memory while expanding
  * empty letters' hitboxes to their nearest populated neighbor.
  */
 object RailResolver {
     const val HOME_KEY = "★"
+    const val RECENT_KEY = "↺"
     const val SYMBOL_KEY = "#"
 
     val ALL_LETTER_KEYS: List<String> = ('A'..'Z').map { it.toString() } + SYMBOL_KEY
@@ -18,7 +19,7 @@ object RailResolver {
         } else {
             ALL_LETTER_KEYS
         }
-        return listOf(HOME_KEY) + body
+        return listOf(HOME_KEY, RECENT_KEY) + body
     }
 
     /**
@@ -26,7 +27,9 @@ object RailResolver {
      * Ties prefer the earlier key in alphabetical order.
      */
     fun resolvePopulatedKey(rawKey: String, populatedKeys: Set<String>): String {
-        if (rawKey == HOME_KEY || populatedKeys.isEmpty()) return HOME_KEY
+        if (rawKey == HOME_KEY) return HOME_KEY
+        if (rawKey == RECENT_KEY) return RECENT_KEY
+        if (populatedKeys.isEmpty()) return HOME_KEY
         if (rawKey in populatedKeys) return rawKey
 
         val idx = ALL_LETTER_KEYS.indexOf(rawKey)
@@ -46,8 +49,7 @@ object RailResolver {
     }
 
     /**
-     * Returns the adjacent populated key for `‹ Prev` / `Next ›` recovery buttons
-     * and cross-letter hardware key stepping.
+     * Returns the adjacent populated key for cross-letter hardware key stepping.
      */
     fun neighborPopulated(currentKey: String, populatedKeys: Set<String>, delta: Int): String? {
         val ordered = ALL_LETTER_KEYS.filter { it in populatedKeys }

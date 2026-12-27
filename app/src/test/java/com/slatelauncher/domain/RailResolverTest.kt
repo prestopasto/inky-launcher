@@ -16,8 +16,9 @@ class RailResolverTest {
     }
 
     @Test
-    fun `populated keys and home resolve to themselves`() {
+    fun `populated keys home and recent resolve to themselves`() {
         assertEquals(RailResolver.HOME_KEY, RailResolver.resolvePopulatedKey(RailResolver.HOME_KEY, populated))
+        assertEquals(RailResolver.RECENT_KEY, RailResolver.resolvePopulatedKey(RailResolver.RECENT_KEY, populated))
         assertEquals("K", RailResolver.resolvePopulatedKey("K", populated))
         assertEquals("#", RailResolver.resolvePopulatedKey("#", populated))
     }
@@ -31,8 +32,8 @@ class RailResolverTest {
     }
 
     @Test
-    fun `visible slots reflect full 28 vs installed only`() {
-        assertEquals(28, RailResolver.visibleSlots(populated, installedOnly = false).size)
-        assertEquals(8, RailResolver.visibleSlots(populated, installedOnly = true).size)
+    fun `visible slots reflect full 29 vs installed only`() {
+        assertEquals(29, RailResolver.visibleSlots(populated, installedOnly = false).size)
+        assertEquals(9, RailResolver.visibleSlots(populated, installedOnly = true).size)
     }
 }

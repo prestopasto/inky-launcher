@@ -26,13 +26,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.slatelauncher.data.AppEntry
+import com.slatelauncher.domain.RailResolver
 import com.slatelauncher.ui.theme.SlateColors
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ThumbZone(
-    activeLetterKey: String?,
+    activeRailKey: String,
     favoriteApps: List<AppEntry>,
+    recentApps: List<AppEntry>,
     favoritePackages: Set<String>,
     letterApps: List<AppEntry>,
     focusIndex: Int,
@@ -48,123 +50,92 @@ fun ThumbZone(
             .fillMaxSize()
             .background(SlateColors.Paper)
     ) {
-        if (activeLetterKey == null) {
-            if (favoriteApps.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp, vertical = 20.dp),
-                    verticalArrangement = Arrangement.Bottom,
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    Text(
-                        text = "No favorites yet",
-                        color = SlateColors.Ink,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Long-press any app in A–Z to add it to ★, or pick them now.",
-                        color = SlateColors.InkMuted,
-                        fontSize = 13.sp
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    SlateOutlinedButton("Pick Favorites", onClick = onOpenFavoritesPicker)
-                }
-            } else {
-                // Alphabetical bottom-aligned favorites list
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalArrangement = Arrangement.Bottom
-                ) {
-                    itemsIndexed(favoriteApps, key = { _, app -> app.componentKey }) { idx, app ->
-                        val focused = idx == focusIndex
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .background(
-                                    color = if (focused) SlateColors.Ink else SlateColors.Paper,
-                                    shape = RoundedCornerShape(5.dp)
-                                )
-                                .combinedClickable(
-                                    onClick = { onLaunchApp(app) },
-                                    onLongClick = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        onToggleFavorite(app)
-                                    }
-                                )
-                                .padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = app.label,
-                                color = if (focused) SlateColors.Paper else SlateColors.Ink,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        if (idx < favoriteApps.lastIndex) {
-                            Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
-                        }
-                    }
-                }
-            }
-        } else {
-            // Clean bottom-aligned app list (live-updated as you scrub the thumb rail)
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(vertical = 4.dp),
-                verticalArrangement = Arrangement.Bottom
-            ) {
-                itemsIndexed(letterApps, key = { _, app -> app.componentKey }) { idx, app ->
-                    val focused = idx == focusIndex
-                    val isFav = app.packageName in favoritePackages
-                    Row(
+        when (activeRailKey) {
+            RailResolver.HOME_KEY -> {
+                if (favoriteApps.isEmpty()) {
+                    Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .background(if (focused) SlateColors.Ink else SlateColors.Paper)
-                            .combinedClickable(
-                                onClick = { onLaunchApp(app) },
-                                onLongClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onToggleFavorite(app)
-                                }
-                            )
-                            .padding(horizontal = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp, vertical = 20.dp),
+                        verticalArrangement = Arrangement.Bottom,
+                        horizontalAlignment = Alignment.Start
                     ) {
                         Text(
-                            text = app.label,
-                            color = if (focused) SlateColors.Paper else SlateColors.Ink,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                            text = "No favorites yet",
+                            color = SlateColors.Ink,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
                         )
-                        if (isFav) {
-                            Text(
-                                text = "★",
-                                color = if (focused) SlateColors.Paper else SlateColors.Ink,
-                                fontSize = 15.sp,
-                                modifier = Modifier.padding(start = 10.dp)
-                            )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Long-press any app in A–Z to add it to ★, or pick them now.",
+                            color = SlateColors.InkMuted,
+                            fontSize = 13.sp
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        SlateOutlinedButton("Pick Favorites", onClick = onOpenFavoritesPicker)
+                    }
+                } else {
+                    AppListColumn(
+                        apps = favoriteApps,
+                        favoritePackages = emptySet(), // already in Favorites view
+                        focusIndex = focusIndex,
+                        onLaunchApp = onLaunchApp,
+                        onLongPressApp = { app ->
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onToggleFavorite(app)
                         }
-                    }
-                    if (idx < letterApps.lastIndex) {
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
-                    }
+                    )
                 }
+            }
+
+            RailResolver.RECENT_KEY -> {
+                if (recentApps.isEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp, vertical = 20.dp),
+                        verticalArrangement = Arrangement.Bottom,
+                        horizontalAlignment = Alignment.Start
+                    ) {
+                        Text(
+                            text = "No recent apps yet",
+                            color = SlateColors.Ink,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Apps you launch will appear here under ↺.",
+                            color = SlateColors.InkMuted,
+                            fontSize = 13.sp
+                        )
+                    }
+                } else {
+                    AppListColumn(
+                        apps = recentApps,
+                        favoritePackages = favoritePackages,
+                        focusIndex = focusIndex,
+                        onLaunchApp = onLaunchApp,
+                        onLongPressApp = { app ->
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onToggleFavorite(app)
+                        }
+                    )
+                }
+            }
+
+            else -> {
+                AppListColumn(
+                    apps = letterApps,
+                    favoritePackages = favoritePackages,
+                    focusIndex = focusIndex,
+                    onLaunchApp = onLaunchApp,
+                    onLongPressApp = { app ->
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onToggleFavorite(app)
+                    }
+                )
             }
         }
 
@@ -186,6 +157,62 @@ fun ThumbZone(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AppListColumn(
+    apps: List<AppEntry>,
+    favoritePackages: Set<String>,
+    focusIndex: Int,
+    onLaunchApp: (AppEntry) -> Unit,
+    onLongPressApp: (AppEntry) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.Bottom
+    ) {
+        itemsIndexed(apps, key = { _, app -> app.componentKey }) { idx, app ->
+            val focused = idx == focusIndex
+            val showStar = app.packageName in favoritePackages
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(49.dp)
+                    .background(if (focused) SlateColors.Ink else SlateColors.Paper)
+                    .combinedClickable(
+                        onClick = { onLaunchApp(app) },
+                        onLongClick = { onLongPressApp(app) }
+                    )
+                    .padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = app.label,
+                    color = if (focused) SlateColors.Paper else SlateColors.Ink,
+                    fontSize = 16.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (showStar) {
+                    Text(
+                        text = "★",
+                        color = if (focused) SlateColors.Paper else SlateColors.Ink,
+                        fontSize = 15.sp,
+                        modifier = Modifier.padding(start = 10.dp)
+                    )
+                }
+            }
+            if (idx < apps.lastIndex) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
             }
         }
     }
