@@ -1,22 +1,24 @@
 package com.slatelauncher.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material3.Icon
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,12 +36,11 @@ import com.slatelauncher.domain.RailResolver
 import com.slatelauncher.ui.theme.SlateColors
 
 /**
- * 29-slot (A–Z, #, ↺, ★) individual thumb rail anchored strictly below the Widget Deck.
+ * Borderless 29-slot (A–Z, #, ↺, ★) individual thumb rail anchored strictly below the Widget Deck.
  *
- * - Places larger ↺ (Recent) and ★ (Favorites) buttons at the very bottom under natural thumb rest.
- * - Pure 1-bit white/black surface (no grey fills to avoid fast-mode dithering/ghosting).
+ * - Selected ↺ (Recent) and ★ (Favorites) buttons highlight as crisp solid-black circles.
+ * - Selected letters highlight as crisp solid-black rounded pills/circles.
  * - Excludes its full rect from Android 16 edge Back gestures (exempt from 200dp cap as HOME).
- * - Updates the app list live on finger-down and as you scrub vertically.
  */
 @Composable
 fun ThumbRail(
@@ -59,12 +60,9 @@ fun ThumbRail(
         return RailResolver.resolvePopulatedKey(raw, populatedKeys)
     }
 
-    val railShape = RoundedCornerShape(6.dp)
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .clip(railShape)
-            .border(1.5.dp, SlateColors.Ink, railShape)
             .background(SlateColors.Paper)
             .systemGestureExclusion()
             .onSizeChanged { railHeightPx = it.height.coerceAtLeast(1) }
@@ -94,40 +92,70 @@ fun ThumbRail(
             val isEmpty = !isSpecial && slot !in populatedKeys
             val isSelected = activeRailKey == slot
 
-
             Box(
                 modifier = Modifier
                     .weight(RailResolver.slotWeight(slot))
-                    .fillMaxWidth()
-                    .background(if (isSelected) SlateColors.Ink else SlateColors.Paper)
-                    .drawBehind {
-                        if (isSpecial) drawRect(SlateColors.Ink, size = size.copy(height = 1.dp.roundToPx().toFloat()))
-                    },
+                    .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
+                if (slot == RailResolver.RECENT_KEY) {
+                    // Subtle centered separator mark between A–Z,# and the two bottom anchor buttons
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .width(16.dp)
+                            .height(1.dp)
+                            .background(SlateColors.RuleSoft)
+                    )
+                }
+
                 if (isSpecial) {
                     val home = slot == RailResolver.HOME_KEY
-                    Icon(
-                        if (home) Icons.Filled.Star else Icons.Filled.Replay,
-                        contentDescription = if (home) "Favorites" else "Recent apps",
-                        tint = if (isSelected) SlateColors.Paper else SlateColors.Ink,
-                        modifier = Modifier.size(22.dp)
-                    )
-                } else Text(
-                    text = slot,
-                    color = when {
-                        isSelected -> SlateColors.Paper
-                        isEmpty -> SlateColors.RuleSoft
-                        else -> SlateColors.Ink
-                    },
-                    fontSize = when {
-                        installedOnly -> 13.sp
-                        isEmpty -> 10.sp
-                        else -> 12.sp
-                    },
-                    fontWeight = if (isEmpty && !isSelected) FontWeight.Medium else FontWeight.Bold,
-                    maxLines = 1
-                )
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .background(
+                                color = if (isSelected) SlateColors.Ink else SlateColors.Paper,
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            if (home) Icons.Filled.Star else Icons.Filled.Replay,
+                            contentDescription = if (home) "Favorites" else "Recent apps",
+                            tint = if (isSelected) SlateColors.Paper else SlateColors.Ink,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 7.dp)
+                            .fillMaxHeight()
+                            .width(30.dp)
+                            .background(
+                                color = if (isSelected) SlateColors.Ink else SlateColors.Paper,
+                                shape = RoundedCornerShape(50)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = slot,
+                            color = when {
+                                isSelected -> SlateColors.Paper
+                                isEmpty -> SlateColors.RuleSoft
+                                else -> SlateColors.Ink
+                            },
+                            fontSize = when {
+                                installedOnly -> 13.sp
+                                isEmpty -> 10.sp
+                                else -> 12.sp
+                            },
+                            fontWeight = if (isEmpty && !isSelected) FontWeight.Medium else FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                }
             }
         }
     }

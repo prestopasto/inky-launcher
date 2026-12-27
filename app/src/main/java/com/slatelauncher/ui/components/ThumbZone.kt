@@ -165,8 +165,8 @@ fun ThumbZone(
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .background(SlateColors.Ink, RoundedCornerShape(2.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .background(SlateColors.Ink, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
             ) {
                 Text(
                     text = statusBanner,
@@ -209,7 +209,10 @@ private fun AppListColumn(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(rowHeight)
-                    .background(if (focused) SlateColors.Ink else SlateColors.Paper)
+                    .background(
+                        color = if (focused) SlateColors.Ink else SlateColors.Paper,
+                        shape = RoundedCornerShape(8.dp)
+                    )
                     .combinedClickable(
                         onClick = { onLaunchApp(app) },
                         onLongClick = { onLongPressApp(app) }
