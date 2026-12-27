@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,11 +59,13 @@ import java.time.format.DateTimeFormatter
 fun WidgetDeck(
     slots: List<WidgetSlot>,
     activeSlotIndex: Int,
+    showingSwitcher: Boolean,
     now: LocalDateTime,
     calendarState: CalendarState,
     readingApps: List<AppEntry>,
     lastReadingApp: AppEntry?,
     isAudioPlaying: Boolean,
+    iconPackPackage: String?,
     tasks: List<QuickTask>,
     widgetHostController: AndroidWidgetHostController,
     onSelectSlotIndex: (Int) -> Unit,
@@ -77,7 +81,7 @@ fun WidgetDeck(
     var dragAccum by remember { mutableFloatStateOf(0f) }
 
     // Allow horizontal flick switching only on built-in widgets so hosted Android widgets keep their touches
-    val flickModifier = if (activeSlot is WidgetSlot.BuiltIn && slots.size > 1) {
+    val flickModifier = if (!showingSwitcher && activeSlot is WidgetSlot.BuiltIn && slots.size > 1) {
         Modifier.pointerInput(safeIdx, slots.size) {
             detectHorizontalDragGestures(
                 onDragStart = { dragAccum = 0f },
@@ -102,6 +106,18 @@ fun WidgetDeck(
     ) {
         val deckWidthDp = maxWidth.value.toInt().coerceAtLeast(1)
         val deckHeightDp = maxHeight.value.toInt().coerceAtLeast(1)
+
+        if (showingSwitcher) {
+            InPlaceWidgetSwitcher(
+                slots = slots,
+                activeSlotIndex = safeIdx,
+                iconPackPackage = iconPackPackage,
+                widgetHostController = widgetHostController,
+                onSelectSlotIndex = onSelectSlotIndex,
+                onOpenWidgetManager = onOpenWidgetManager
+            )
+            return@BoxWithConstraints
+        }
 
         when (activeSlot) {
             null -> {
@@ -157,6 +173,91 @@ fun WidgetDeck(
                     widgetHostController = widgetHostController,
                     onRemoveUnavailable = { onRemoveUnavailableWidget(activeSlot) }
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InPlaceWidgetSwitcher(
+    slots: List<WidgetSlot>,
+    activeSlotIndex: Int,
+    iconPackPackage: String?,
+    widgetHostController: AndroidWidgetHostController,
+    onSelectSlotIndex: (Int) -> Unit,
+    onOpenWidgetManager: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SlateColors.Paper)
+            .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Widgets (${slots.size})",
+                color = SlateColors.InkMuted,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Manage",
+                color = SlateColors.Ink,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clickable { onOpenWidgetManager() }
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            itemsIndexed(slots, key = { _, s -> s.slotId }) { idx, slot ->
+                val selected = idx == activeSlotIndex
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(42.dp)
+                        .background(
+                            color = if (selected) SlateColors.Ink else SlateColors.Paper,
+                            shape = RoundedCornerShape(6.dp)
+                        )
+                        .clickable { onSelectSlotIndex(idx) }
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    WidgetSlotIcon(
+                        slot = slot,
+                        selected = selected,
+                        iconPackPackage = iconPackPackage,
+                        widgetHostController = widgetHostController
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = slot.label,
+                        color = if (selected) SlateColors.Paper else SlateColors.Ink,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (selected) {
+                        Text(
+                            text = "✓",
+                            color = SlateColors.Paper,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
     }

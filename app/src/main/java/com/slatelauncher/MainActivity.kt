@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
 
     // Reactive UI state
     private var activeWidgetIndex by mutableIntStateOf(0)
+    private var showingWidgetSwitcher by mutableStateOf(false)
     private var activeRailKey by mutableStateOf(RailResolver.HOME_KEY)
     private var focusIndex by mutableIntStateOf(HardwareFocusController.IDLE_FOCUS)
     private var activeModal by mutableStateOf<LauncherModal?>(null)
@@ -164,6 +165,7 @@ class MainActivity : ComponentActivity() {
             override fun handleOnBackPressed() {
                 when {
                     activeModal != null -> closeModal()
+                    showingWidgetSwitcher -> showingWidgetSwitcher = false
                     activeRailKey != RailResolver.HOME_KEY -> {
                         activeRailKey = RailResolver.HOME_KEY
                         focusIndex = HardwareFocusController.IDLE_FOCUS
@@ -202,6 +204,7 @@ class MainActivity : ComponentActivity() {
         }
         // Keep pending widget bind/configure intact while external picker/config activity is open
         if (pendingWidgetBind == null) {
+            showingWidgetSwitcher = false
             activeRailKey = RailResolver.HOME_KEY
             focusIndex = HardwareFocusController.IDLE_FOCUS
             activeModal = null
@@ -273,6 +276,7 @@ class MainActivity : ComponentActivity() {
             launcherPrefs.addWidgetSlot(slot)
         }
         activeWidgetIndex = newIndex
+        showingWidgetSwitcher = false
         closeModal()
         showBanner("Added ${pending.widget.appLabel} widget")
     }
@@ -445,14 +449,19 @@ class MainActivity : ComponentActivity() {
                 WidgetDeck(
                     slots = settings.widgetSlots,
                     activeSlotIndex = activeWidgetIndex,
+                    showingSwitcher = showingWidgetSwitcher,
                     now = nowTime,
                     calendarState = calendarState,
                     readingApps = readingApps,
                     lastReadingApp = lastReading,
                     isAudioPlaying = isAudioPlaying,
+                    iconPackPackage = settings.iconPackPackage,
                     tasks = settings.tasks,
                     widgetHostController = widgetHostController,
-                    onSelectSlotIndex = { activeWidgetIndex = it },
+                    onSelectSlotIndex = { idx ->
+                        activeWidgetIndex = idx
+                        showingWidgetSwitcher = false
+                    },
                     onRequestCalendarPermission = {
                         calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
                     },
@@ -466,7 +475,10 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onRemoveUnavailableWidget = { removeWidgetSlot(it) },
-                    onOpenWidgetManager = { toggleModal(LauncherModal.ManageWidgets) }
+                    onOpenWidgetManager = {
+                        showingWidgetSwitcher = false
+                        toggleModal(LauncherModal.ManageWidgets)
+                    }
                 )
             }
         }
@@ -477,12 +489,19 @@ class MainActivity : ComponentActivity() {
                 WidgetRail(
                     slots = settings.widgetSlots,
                     activeSlotIndex = activeWidgetIndex,
+                    showingSwitcher = showingWidgetSwitcher,
                     isAudioPlaying = isAudioPlaying,
                     iconPackPackage = settings.iconPackPackage,
                     widgetHostController = widgetHostController,
-                    onSelectSlotIndex = { activeWidgetIndex = it },
-                    onOpenWidgetManager = { toggleModal(LauncherModal.ManageWidgets) },
-                    onOpenSettings = { toggleModal(LauncherModal.Settings) }
+                    onSelectSlotIndex = { idx ->
+                        activeWidgetIndex = idx
+                        showingWidgetSwitcher = false
+                    },
+                    onShowSwitcher = { open -> showingWidgetSwitcher = open },
+                    onOpenSettings = {
+                        showingWidgetSwitcher = false
+                        toggleModal(LauncherModal.Settings)
+                    }
                 )
             }
         }
