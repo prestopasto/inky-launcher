@@ -1,7 +1,9 @@
 package com.slatelauncher.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,12 +24,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.slatelauncher.data.AppEntry
+import com.slatelauncher.data.AppIconCache
+import com.slatelauncher.data.rememberAppIcon
 import com.slatelauncher.domain.RailResolver
 import com.slatelauncher.ui.theme.SlateColors
 
@@ -63,7 +70,7 @@ fun ThumbZone(
                         Text(
                             text = "No favorites yet",
                             color = SlateColors.Ink,
-                            fontSize = 17.sp,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(Modifier.height(4.dp))
@@ -78,7 +85,7 @@ fun ThumbZone(
                 } else {
                     AppListColumn(
                         apps = favoriteApps,
-                        favoritePackages = emptySet(), // already in Favorites view
+                        favoritePackages = emptySet(),
                         focusIndex = focusIndex,
                         onLaunchApp = onLaunchApp,
                         onLongPressApp = { app ->
@@ -101,7 +108,7 @@ fun ThumbZone(
                         Text(
                             text = "No recent apps yet",
                             color = SlateColors.Ink,
-                            fontSize = 17.sp,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(Modifier.height(4.dp))
@@ -183,20 +190,21 @@ private fun AppListColumn(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(49.dp)
+                    .height(58.dp)
                     .background(if (focused) SlateColors.Ink else SlateColors.Paper)
                     .combinedClickable(
                         onClick = { onLaunchApp(app) },
                         onLongClick = { onLongPressApp(app) }
                     )
                     .padding(horizontal = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                AppIconBadge(entry = app, onDarkBackground = focused)
+                Spacer(Modifier.width(14.dp))
                 Text(
                     text = app.label,
                     color = if (focused) SlateColors.Paper else SlateColors.Ink,
-                    fontSize = 16.5.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -206,7 +214,7 @@ private fun AppListColumn(
                     Text(
                         text = "★",
                         color = if (focused) SlateColors.Paper else SlateColors.Ink,
-                        fontSize = 15.sp,
+                        fontSize = 17.sp,
                         modifier = Modifier.padding(start = 10.dp)
                     )
                 }
@@ -214,6 +222,42 @@ private fun AppListColumn(
             if (idx < apps.lastIndex) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
             }
+        }
+    }
+}
+
+@Composable
+fun AppIconBadge(
+    entry: AppEntry,
+    onDarkBackground: Boolean = false
+) {
+    val icon = rememberAppIcon(entry)
+    val badgeShape = RoundedCornerShape(6.dp)
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .background(SlateColors.Paper, badgeShape)
+            .then(
+                if (onDarkBackground) Modifier.border(1.dp, SlateColors.Paper, badgeShape)
+                else Modifier
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        if (icon != null) {
+            Image(
+                bitmap = icon,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                colorFilter = AppIconCache.einkMonochromeFilter,
+                modifier = Modifier.size(30.dp)
+            )
+        } else {
+            Text(
+                text = entry.bucketKey,
+                color = SlateColors.InkMuted,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }

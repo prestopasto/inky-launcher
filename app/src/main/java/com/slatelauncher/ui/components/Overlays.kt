@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -90,17 +91,18 @@ fun ModalSheetOverlay(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .height(54.dp)
                                 .background(if (isFav) SlateColors.Ink else SlateColors.Paper)
                                 .clickable { onToggleFavorite(app) }
                                 .padding(horizontal = 14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            AppIconBadge(entry = app, onDarkBackground = isFav)
+                            Spacer(Modifier.width(12.dp))
                             Text(
                                 text = app.label,
                                 color = if (isFav) SlateColors.Paper else SlateColors.Ink,
-                                fontSize = 16.sp,
+                                fontSize = 18.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -109,7 +111,7 @@ fun ModalSheetOverlay(
                             Text(
                                 text = if (isFav) "★" else "☆",
                                 color = if (isFav) SlateColors.Paper else SlateColors.InkMuted,
-                                fontSize = 16.sp,
+                                fontSize = 17.sp,
                                 modifier = Modifier.padding(start = 10.dp)
                             )
                         }
@@ -154,7 +156,7 @@ fun ModalSheetOverlay(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .height(54.dp)
                                 .combinedClickable(
                                     onClick = { onLaunchApp(app) },
                                     onLongClick = {
@@ -163,13 +165,14 @@ fun ModalSheetOverlay(
                                     }
                                 )
                                 .padding(horizontal = 14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            AppIconBadge(entry = app)
+                            Spacer(Modifier.width(12.dp))
                             Text(
                                 text = app.label,
                                 color = SlateColors.Ink,
-                                fontSize = 16.sp,
+                                fontSize = 18.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -178,7 +181,7 @@ fun ModalSheetOverlay(
                             Text(
                                 text = if (isFav) "★" else app.bucketKey,
                                 color = if (isFav) SlateColors.Ink else SlateColors.InkMuted,
-                                fontSize = if (isFav) 15.sp else 12.sp
+                                fontSize = if (isFav) 16.sp else 12.sp
                             )
                         }
                         Box(Modifier.fillMaxWidth().height(1.dp).background(SlateColors.RuleSoft))
