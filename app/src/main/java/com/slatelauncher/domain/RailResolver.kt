@@ -1,15 +1,18 @@
 package com.slatelauncher.domain
 
 /**
- * Pure 29-slot (★, ↺, A–Z, #) thumb-rail resolver.
+ * Pure 29-slot (A–Z, #, ↺, ★) thumb-rail resolver.
  *
- * Keeps all glyphs at fixed visual slots for muscle memory while expanding
- * empty letters' hitboxes to their nearest populated neighbor.
+ * Places ↺ (Recent) and ★ (Favorites) at the very bottom of the rail as larger thumb targets
+ * (~2.2x taller than letter slots) while keeping A–Z, # above with expanded empty-letter hitboxes.
  */
 object RailResolver {
     const val HOME_KEY = "★"
     const val RECENT_KEY = "↺"
     const val SYMBOL_KEY = "#"
+
+    const val SPECIAL_SLOT_WEIGHT = 2.2f
+    const val LETTER_SLOT_WEIGHT = 1.0f
 
     val ALL_LETTER_KEYS: List<String> = ('A'..'Z').map { it.toString() } + SYMBOL_KEY
 
@@ -19,7 +22,26 @@ object RailResolver {
         } else {
             ALL_LETTER_KEYS
         }
-        return listOf(HOME_KEY, RECENT_KEY) + body
+        return body + listOf(RECENT_KEY, HOME_KEY)
+    }
+
+    fun slotWeight(slot: String): Float =
+        if (slot == HOME_KEY || slot == RECENT_KEY) SPECIAL_SLOT_WEIGHT else LETTER_SLOT_WEIGHT
+
+    /**
+     * Maps a normalized vertical position [fraction] in [0f, 1f] to the exact visual slot,
+     * accounting for the larger weights of ↺ and ★ at the bottom.
+     */
+    fun slotAtFraction(slots: List<String>, fraction: Float): String {
+        if (slots.isEmpty()) return HOME_KEY
+        val totalWeight = slots.sumOf { slotWeight(it).toDouble() }.toFloat().coerceAtLeast(1f)
+        val target = fraction.coerceIn(0f, 1f) * totalWeight
+        var acc = 0f
+        for (slot in slots) {
+            acc += slotWeight(slot)
+            if (target <= acc) return slot
+        }
+        return slots.last()
     }
 
     /**

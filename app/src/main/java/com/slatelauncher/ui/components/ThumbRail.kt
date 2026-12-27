@@ -26,12 +26,12 @@ import com.slatelauncher.domain.RailResolver
 import com.slatelauncher.ui.theme.SlateColors
 
 /**
- * 29-slot (★, ↺, A–Z, #) individual thumb rail anchored strictly below the Widget Deck.
+ * 29-slot (A–Z, #, ↺, ★) individual thumb rail anchored strictly below the Widget Deck.
  *
+ * - Places larger ↺ (Recent) and ★ (Favorites) buttons at the very bottom under natural thumb rest.
  * - Pure 1-bit white/black surface (no grey fills to avoid fast-mode dithering/ghosting).
  * - Excludes its full rect from Android 16 edge Back gestures (exempt from 200dp cap as HOME).
- * - Updates the app list live on finger-down and as you scrub vertically, emitting only when
- *   the resolved key actually changes.
+ * - Updates the app list live on finger-down and as you scrub vertically.
  */
 @Composable
 fun ThumbRail(
@@ -46,11 +46,9 @@ fun ThumbRail(
     var railHeightPx by remember { mutableIntStateOf(1) }
 
     fun resolvedKeyAtY(y: Float): String {
-        val clamped = y.coerceIn(0f, (railHeightPx - 1).coerceAtLeast(0).toFloat())
-        val idx = ((clamped / railHeightPx.coerceAtLeast(1)) * slots.size)
-            .toInt()
-            .coerceIn(0, slots.lastIndex)
-        return RailResolver.resolvePopulatedKey(slots[idx], populatedKeys)
+        val fraction = (y / railHeightPx.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+        val raw = RailResolver.slotAtFraction(slots, fraction)
+        return RailResolver.resolvePopulatedKey(raw, populatedKeys)
     }
 
     Column(
@@ -85,9 +83,25 @@ fun ThumbRail(
             val isEmpty = !isSpecial && slot !in populatedKeys
             val isSelected = activeRailKey == slot
 
+            if (slot == RailResolver.RECENT_KEY) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.5.dp)
+                        .background(SlateColors.Ink)
+                )
+            } else if (slot == RailResolver.HOME_KEY) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(SlateColors.Ink)
+                )
+            }
+
             Box(
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(RailResolver.slotWeight(slot))
                     .fillMaxWidth()
                     .background(if (isSelected) SlateColors.Ink else SlateColors.Paper),
                 contentAlignment = Alignment.Center
@@ -100,21 +114,13 @@ fun ThumbRail(
                         else -> SlateColors.Ink
                     },
                     fontSize = when {
-                        isSpecial -> 12.sp
+                        isSpecial -> 17.sp
                         installedOnly -> 11.sp
                         isEmpty -> 9.sp
                         else -> 10.sp
                     },
                     fontWeight = if (isEmpty && !isSelected) FontWeight.Normal else FontWeight.Bold,
                     maxLines = 1
-                )
-            }
-            if (slot == RailResolver.RECENT_KEY) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(SlateColors.Ink)
                 )
             }
         }
