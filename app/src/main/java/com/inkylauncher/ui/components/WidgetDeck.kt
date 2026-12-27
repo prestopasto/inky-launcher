@@ -141,6 +141,11 @@ fun WidgetDeck(
                         .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 10.dp)
                 ) {
                     when (activeSlot.kind) {
+                        BuiltInWidgetKind.DESK_CLOCK,
+                        BuiltInWidgetKind.NEXT_SIX_HOURS -> WeatherSlot(
+                            hourly = activeSlot.kind == BuiltInWidgetKind.NEXT_SIX_HOURS,
+                            now = now
+                        )
                         BuiltInWidgetKind.TODAY -> TodayWidget(
                             now = now,
                             calendarState = calendarState,

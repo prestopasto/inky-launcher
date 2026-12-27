@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Inky · Time and weather</title>
+<style>
+body{margin:0;font:15px var(--font-sans,system-ui);color:var(--foreground,#111)}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px 16px;max-width:900px;margin:auto}
+h2{font:600 16px system-ui;margin:0 0 8px}
+section svg{display:block;width:100%;background:#fafaf6;color:#111;border:1px solid #999;border-radius:8px;box-sizing:border-box;font-family:Arial,sans-serif;font-variant-numeric:tabular-nums}
+</style><main></main>
+<script>
+const sun='<circle cx="32" cy="32" r="15"/>'+Array.from({length:12},(_,i)=>'<path transform="rotate('+i*30+' 32 32)" d="M32 4v6"/>').join('')
+const cloud='<path fill="#fafaf6" d="M14 54a10 10 0 0 1-1-20 16 16 0 0 1 31-3 12 12 0 1 1 4 23Z"/>'
+function icon(x,y,w,type='mixed'){return '<g transform="translate('+x+' '+y+') scale('+w/64+')" stroke="currentColor" stroke-width="'+(w<40?4:3)+'" stroke-linecap="round" fill="none">'+(type==='sun'?sun:type==='rain'?'<g transform="translate(0 -10)">'+cloud+'</g><path d="M21 51l-4 8m17-8-4 8m17-8-4 8"/>':type==='cloud'?cloud:'<g transform="translate(18 0) scale(.69)">'+sun+'</g>'+cloud)+'</g>'}
+function t(x,y,s,v,b=400,a='start',style=''){return '<text x="'+x+'" y="'+y+'" font-size="'+s+'" font-weight="'+b+'" text-anchor="'+a+'" style="'+style+'">'+v+'</text>'}
+const mid=(x,y,s,v,b)=>t(x,y,s,v,b,'middle'),right=(x,y,s,v,b)=>t(x,y,s,v,b,'end'),line=d=>'<path stroke="black" stroke-width="1.5" d="'+d+'"/>'
+function card(name,body){document.querySelector('main').insertAdjacentHTML('beforeend','<section><h2>'+name+'</h2><svg viewBox="0 -38 360 276" role="img" aria-label="'+name+'">'+body+'</svg></section>')}
+const stamp='Austin · as of 8:30 AM'
+card('Split view',t(16,32,17,'Sunday, Dec 27',600)+t(12,118,83,'8:52',700,'start','letter-spacing:-5px')+t(177,117,16,'AM',700)+line('M218 18V142M16 153H344')+icon(230,18,54)+right(345,65,39,'54°',700)+mid(282,100,16,'Partly cloudy',600)+mid(282,129,16,'↑ 63°   ↓ 42°')+t(16,182,15,stamp)+right(344,182,15,'Rain 20%',600))
+card('Desk clock',mid(180,28,17,'Sunday, December 27',600)+t(170,111,99,'8:52',500,'middle','font-family:Georgia,serif;letter-spacing:-5px')+t(279,110,16,'AM',700)+icon(78,130,32)+t(119,154,20,'54°  Partly cloudy',600)+mid(180,184,14,stamp))
+card('Next six hours',t(14,65,62,'8:52',700,'start','letter-spacing:-3px')+t(137,64,15,'AM',700)+icon(225,16,54)+right(345,63,43,'54°',700)+t(16,90,16,'Sun, Dec 27',600)+right(344,90,14,stamp)+line('M16 104H344')+[54,56,58,60,62,63].map((v,i)=>{let x=42+i*55;return mid(x,125,14,['9 AM','10','11','Noon','1 PM','2'][i],600)+icon(x-17,130,34,['mixed','mixed','sun','sun','cloud','rain'][i])+mid(x,187,19,v+'°',700)}).join(''))
+let dial='<circle cx="93" cy="100" r="77" fill="none" stroke="black" stroke-width="3"/>'+Array.from({length:60},(_,i)=>'<path transform="rotate('+6*i+' 93 100)" stroke="black" stroke-width="'+(i%5?1.4:3)+'" d="M93 29v'+(i%5?4:10)+'"/>').join('')+'<path d="M93 100L47 59" stroke="black" stroke-width="4" stroke-linecap="round"/><path d="M93 100L53 103" stroke="black" stroke-width="8" stroke-linecap="round"/><circle cx="93" cy="100" r="6"/>'
+card('Analog',dial+mid(265,33,17,'Sun, Dec 27',600)+icon(192,47,66)+right(340,102,48,'54°',700)+mid(265,128,18,'Partly cloudy',600)+mid(265,154,16,'↑ 63°   ↓ 42°')+mid(265,183,14,stamp))
+</script></html>

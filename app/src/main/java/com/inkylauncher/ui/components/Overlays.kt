@@ -165,7 +165,16 @@ fun ModalSheetOverlay(
             is LauncherModal.AddWidget -> {
                 var query by remember { mutableStateOf("") }
                 val existingBuiltIns = settings.widgetSlots.filterIsInstance<WidgetSlot.BuiltIn>().map { it.kind }.toSet()
-                val missingBuiltIns = BuiltInWidgetKind.entries.filter { it !in existingBuiltIns }
+                val descriptions = mapOf(
+                    BuiltInWidgetKind.DESK_CLOCK to "Time and current weather",
+                    BuiltInWidgetKind.NEXT_SIX_HOURS to "Time and hourly weather forecast"
+                )
+                val missingBuiltIns = BuiltInWidgetKind.entries.filter { kind ->
+                    kind !in existingBuiltIns && (
+                        kind.defaultLabel.contains(query.trim(), ignoreCase = true) ||
+                            descriptions[kind].orEmpty().contains(query.trim(), ignoreCase = true)
+                        )
+                }
                 val filteredAndroid = remember(query, availableAndroidWidgets) {
                     val trimmed = query.trim()
                     if (trimmed.isEmpty()) availableAndroidWidgets
@@ -184,7 +193,7 @@ fun ModalSheetOverlay(
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     if (query.isEmpty()) {
-                        Text("Filter Android widgets", color = InkyColors.InkMuted, fontSize = 14.sp)
+                        Text("Filter widgets", color = InkyColors.InkMuted, fontSize = 14.sp)
                     }
                     BasicTextField(
                         value = query,
@@ -197,7 +206,7 @@ fun ModalSheetOverlay(
                 }
 
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    if (missingBuiltIns.isNotEmpty() && query.isBlank()) {
+                    if (missingBuiltIns.isNotEmpty()) {
                         item(key = "header_builtin") {
                             Text(
                                 text = "Built-in widgets",
@@ -210,7 +219,7 @@ fun ModalSheetOverlay(
                         items(missingBuiltIns, key = { "builtin_${it.id}" }) { kind ->
                             IconPackOptionRow(
                                 title = kind.defaultLabel,
-                                subtitle = "",
+                                subtitle = descriptions[kind].orEmpty(),
                                 selected = false,
                                 onClick = { onAddBuiltInWidget(kind) }
                             )

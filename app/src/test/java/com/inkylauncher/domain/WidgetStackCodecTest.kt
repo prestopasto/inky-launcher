@@ -5,6 +5,17 @@ import org.junit.Test
 
 class WidgetStackCodecTest {
     @Test
+    fun `weather layouts have independent stable slot ids and are opt in`() {
+        val slots = listOf(
+            WidgetSlot.BuiltIn(BuiltInWidgetKind.DESK_CLOCK),
+            WidgetSlot.BuiltIn(BuiltInWidgetKind.NEXT_SIX_HOURS)
+        )
+        assertEquals(slots, WidgetStackCodec.decode("B|desk_clock\nB|next_six_hours"))
+        assertEquals(slots, WidgetStackCodec.decode(WidgetStackCodec.encode(slots)))
+        assertEquals(emptyList<WidgetSlot>(), WidgetStackCodec.defaultSlots().filter { it in slots })
+    }
+
+    @Test
     fun `round trips built-in and custom app widgets cleanly`() {
         val original = listOf(
             WidgetSlot.BuiltIn(BuiltInWidgetKind.TODAY),

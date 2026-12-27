@@ -4,7 +4,9 @@ enum class BuiltInWidgetKind(val id: String, val defaultLabel: String) {
     TODAY("today", "Today"),
     READING("reading", "Reading"),
     AUDIO("audio", "Audio"),
-    AGENDA("agenda", "Agenda");
+    AGENDA("agenda", "Agenda"),
+    DESK_CLOCK("desk_clock", "Desk clock"),
+    NEXT_SIX_HOURS("next_six_hours", "Next six hours");
 
     companion object {
         fun fromId(id: String): BuiltInWidgetKind? = entries.firstOrNull { it.id == id }

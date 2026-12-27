@@ -109,6 +109,42 @@ object InkyIcons {
         }.build()
     }
 
+    val DeskClock: ImageVector by lazy {
+        ImageVector.Builder("Desk clock", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) {
+                moveTo(12f, 4f)
+                arcTo(8f, 8f, 0f, true, true, 11.99f, 4f)
+                moveTo(12f, 8f)
+                lineTo(12f, 12f)
+                lineTo(15f, 13f)
+                moveTo(3f, 5f)
+                lineTo(6f, 2f)
+                moveTo(18f, 2f)
+                lineTo(21f, 5f)
+                moveTo(7f, 19f)
+                lineTo(5f, 22f)
+                moveTo(17f, 19f)
+                lineTo(19f, 22f)
+            }
+        }.build()
+    }
+
+    val Sun: ImageVector by lazy {
+        ImageVector.Builder("Sun", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round) {
+                moveTo(12f, 7f)
+                arcTo(5f, 5f, 0f, true, true, 11.99f, 7f)
+                repeat(8) {
+                    val angle = it * Math.PI / 4
+                    val x = kotlin.math.cos(angle).toFloat()
+                    val y = kotlin.math.sin(angle).toFloat()
+                    moveTo(12 + 8 * x, 12 + 8 * y)
+                    lineTo(12 + 10.5f * x, 12 + 10.5f * y)
+                }
+            }
+        }.build()
+    }
+
     val Clock: ImageVector by lazy {
         ImageVector.Builder("Clock", 24.dp, 24.dp, 24f, 24f).apply {
             path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f) {

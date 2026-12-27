@@ -233,6 +233,8 @@ fun WidgetSlotIcon(
     when (slot) {
         is WidgetSlot.BuiltIn -> {
             val icon = when (slot.kind) {
+                BuiltInWidgetKind.DESK_CLOCK -> InkyIcons.DeskClock
+                BuiltInWidgetKind.NEXT_SIX_HOURS -> InkyIcons.Sun
                 BuiltInWidgetKind.TODAY -> InkyIcons.Clock
                 BuiltInWidgetKind.READING -> InkyIcons.Book
                 BuiltInWidgetKind.AUDIO -> InkyIcons.Headphones
