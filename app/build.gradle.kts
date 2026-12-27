@@ -12,8 +12,8 @@ android {
         applicationId = "com.slatelauncher"
         minSdk = 33
         targetSdk = 36
-        versionCode = 15
-        versionName = "0.2.5-slim"
+        versionCode = 16
+        versionName = "0.3.0-onerail"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

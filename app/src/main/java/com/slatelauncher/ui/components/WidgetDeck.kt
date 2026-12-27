@@ -12,16 +12,14 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -46,10 +43,16 @@ import com.slatelauncher.data.QuickTask
 import com.slatelauncher.domain.BuiltInWidgetKind
 import com.slatelauncher.domain.WidgetSlot
 import com.slatelauncher.ui.theme.SlateColors
-import com.slatelauncher.ui.theme.SlateIcons
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
+/**
+ * Borderless top widget canvas paired with [WidgetRail] on the right spine.
+ *
+ * - Zero outer box, zero bottom segmented chrome—sits directly on paper white aligned with
+ *   the lower app list margin.
+ * - Supports both pre-built e-ink widgets and arbitrary hosted Android AppWidgets.
+ */
 @Composable
 fun WidgetDeck(
     slots: List<WidgetSlot>,
@@ -67,14 +70,13 @@ fun WidgetDeck(
     onToggleTask: (Long) -> Unit,
     onMediaAction: (String) -> Unit,
     onRemoveUnavailableWidget: (WidgetSlot.AppWidget) -> Unit,
-    onOpenWidgetManager: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenWidgetManager: () -> Unit
 ) {
     val safeIdx = if (slots.isEmpty()) -1 else activeSlotIndex.coerceIn(0, slots.lastIndex)
     val activeSlot = slots.getOrNull(safeIdx)
     var dragAccum by remember { mutableFloatStateOf(0f) }
 
-    // Only allow horizontal flick switching on built-in widgets so hosted Android widgets keep their touches
+    // Allow horizontal flick switching only on built-in widgets so hosted Android widgets keep their touches
     val flickModifier = if (activeSlot is WidgetSlot.BuiltIn && slots.size > 1) {
         Modifier.pointerInput(safeIdx, slots.size) {
             detectHorizontalDragGestures(
@@ -92,188 +94,69 @@ fun WidgetDeck(
         }
     } else Modifier
 
-    val deckShape = RoundedCornerShape(6.dp)
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .clip(deckShape)
-            .border(1.5.dp, SlateColors.Ink, deckShape)
             .background(SlateColors.Paper)
+            .then(flickModifier)
     ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .then(flickModifier)
-        ) {
-            val deckWidthDp = maxWidth.value.toInt().coerceAtLeast(1)
-            val deckHeightDp = maxHeight.value.toInt().coerceAtLeast(1)
+        val deckWidthDp = maxWidth.value.toInt().coerceAtLeast(1)
+        val deckHeightDp = maxHeight.value.toInt().coerceAtLeast(1)
 
-            when (activeSlot) {
-                null -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("No widgets in top deck", color = SlateColors.InkMuted, fontSize = 14.sp)
-                        Spacer(Modifier.height(10.dp))
-                        SlateOutlinedButton("Add Widget", onClick = onOpenWidgetManager)
-                    }
-                }
-
-                is WidgetSlot.BuiltIn -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
-                    ) {
-                        when (activeSlot.kind) {
-                            BuiltInWidgetKind.TODAY -> TodayWidget(
-                                now = now,
-                                calendarState = calendarState,
-                                onRequestCalendarPermission = onRequestCalendarPermission
-                            )
-                            BuiltInWidgetKind.READING -> ReadingWidget(
-                                lastReadingApp = lastReadingApp,
-                                readingApps = readingApps,
-                                onLaunchApp = onLaunchApp
-                            )
-                            BuiltInWidgetKind.AUDIO -> AudioWidget(
-                                isAudioPlaying = isAudioPlaying,
-                                onMediaAction = onMediaAction
-                            )
-                            BuiltInWidgetKind.AGENDA -> AgendaWidget(
-                                calendarState = calendarState,
-                                tasks = tasks,
-                                onRequestCalendarPermission = onRequestCalendarPermission,
-                                onToggleTask = onToggleTask
-                            )
-                        }
-                    }
-                }
-
-                is WidgetSlot.AppWidget -> {
-                    HostedAndroidWidget(
-                        slot = activeSlot,
-                        widthDp = deckWidthDp,
-                        heightDp = deckHeightDp,
-                        widgetHostController = widgetHostController,
-                        onRemoveUnavailable = { onRemoveUnavailableWidget(activeSlot) }
-                    )
+        when (activeSlot) {
+            null -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Text("No widgets added", color = SlateColors.InkMuted, fontSize = 15.sp)
+                    Spacer(Modifier.height(10.dp))
+                    SlateOutlinedButton("Add Widget", onClick = onOpenWidgetManager)
                 }
             }
-        }
 
-        // Bottom widget switcher strip + persistent Settings button (always 1 tap away on any widget)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.5.dp)
-                .background(SlateColors.Ink)
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(44.dp)
-                .background(SlateColors.Paper),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            when {
-                slots.isEmpty() -> {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clickable { onOpenWidgetManager() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("+ Add Widget", color = SlateColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-                slots.size <= 4 -> {
-                    slots.forEachIndexed { idx, slot ->
-                        val selected = idx == safeIdx
-                        val isAudioTab = slot is WidgetSlot.BuiltIn && slot.kind == BuiltInWidgetKind.AUDIO
-                        val title = if (isAudioTab && isAudioPlaying) "${slot.label} •" else slot.label
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .background(if (selected) SlateColors.Ink else SlateColors.Paper)
-                                .clickable { onSelectSlotIndex(idx) }
-                                .padding(horizontal = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = title,
-                                color = if (selected) SlateColors.Paper else SlateColors.Ink,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        if (idx < slots.lastIndex) {
-                            Box(Modifier.width(1.dp).fillMaxHeight().background(SlateColors.Ink))
-                        }
-                    }
-                }
-                else -> {
-                    // Compact pager when 5+ widgets are configured
-                    Box(
-                        modifier = Modifier
-                            .width(44.dp)
-                            .fillMaxHeight()
-                            .clickable { onSelectSlotIndex((safeIdx - 1 + slots.size) % slots.size) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(SlateIcons.ChevronLeft, "Previous widget", Modifier.size(22.dp), tint = SlateColors.Ink)
-                    }
-                    Box(Modifier.width(1.dp).fillMaxHeight().background(SlateColors.Ink))
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clickable { onOpenWidgetManager() }
-                            .padding(horizontal = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "${activeSlot?.label.orEmpty()} · ${safeIdx + 1}/${slots.size}",
-                            color = SlateColors.Ink,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+            is WidgetSlot.BuiltIn -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 10.dp)
+                ) {
+                    when (activeSlot.kind) {
+                        BuiltInWidgetKind.TODAY -> TodayWidget(
+                            now = now,
+                            calendarState = calendarState,
+                            onRequestCalendarPermission = onRequestCalendarPermission
+                        )
+                        BuiltInWidgetKind.READING -> ReadingWidget(
+                            lastReadingApp = lastReadingApp,
+                            readingApps = readingApps,
+                            onLaunchApp = onLaunchApp
+                        )
+                        BuiltInWidgetKind.AUDIO -> AudioWidget(
+                            isAudioPlaying = isAudioPlaying,
+                            onMediaAction = onMediaAction
+                        )
+                        BuiltInWidgetKind.AGENDA -> AgendaWidget(
+                            calendarState = calendarState,
+                            tasks = tasks,
+                            onRequestCalendarPermission = onRequestCalendarPermission,
+                            onToggleTask = onToggleTask
                         )
                     }
-                    Box(Modifier.width(1.dp).fillMaxHeight().background(SlateColors.Ink))
-                    Box(
-                        modifier = Modifier
-                            .width(44.dp)
-                            .fillMaxHeight()
-                            .clickable { onSelectSlotIndex((safeIdx + 1) % slots.size) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(SlateIcons.ChevronRight, "Next widget", Modifier.size(22.dp), tint = SlateColors.Ink)
-                    }
                 }
             }
 
-            // Persistent Settings anchor on the right edge of the widget bar
-            Box(Modifier.width(1.dp).fillMaxHeight().background(SlateColors.Ink))
-            Box(
-                modifier = Modifier
-                    .width(44.dp)
-                    .fillMaxHeight()
-                    .background(SlateColors.Paper)
-                    .clickable { onOpenSettings() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(SlateIcons.Settings, "Settings", Modifier.size(22.dp), tint = SlateColors.Ink)
+            is WidgetSlot.AppWidget -> {
+                HostedAndroidWidget(
+                    slot = activeSlot,
+                    widthDp = deckWidthDp,
+                    heightDp = deckHeightDp,
+                    widgetHostController = widgetHostController,
+                    onRemoveUnavailable = { onRemoveUnavailableWidget(activeSlot) }
+                )
             }
         }
     }
@@ -300,17 +183,17 @@ private fun HostedAndroidWidget(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(14.dp),
             verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.Start
         ) {
             Text(
-                text = "${slot.label} widget is unavailable",
+                text = "${slot.label} widget unavailable",
                 color = SlateColors.Ink,
-                fontSize = 16.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             SlateOutlinedButton("Remove", onClick = onRemoveUnavailable)
         }
         return
@@ -319,7 +202,7 @@ private fun HostedAndroidWidget(
     AndroidView(
         modifier = Modifier
             .fillMaxSize()
-            .padding(4.dp),
+            .padding(start = 6.dp, end = 4.dp, top = 2.dp, bottom = 6.dp),
         factory = { ctx ->
             FrameLayout(ctx).apply {
                 clipChildren = true
@@ -360,12 +243,12 @@ private fun TodayWidget(
             Text(
                 text = timeText,
                 color = SlateColors.Ink,
-                fontSize = 56.sp,
+                fontSize = 54.sp,
                 fontWeight = FontWeight.Bold,
                 lineHeight = 56.sp,
                 letterSpacing = (-2).sp
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 text = dateText,
                 color = SlateColors.Ink,
@@ -375,14 +258,6 @@ private fun TodayWidget(
         }
 
         Column(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(SlateColors.RuleSoft)
-            )
-            Spacer(Modifier.height(8.dp))
-
             when (calendarState) {
                 is CalendarState.PermissionMissing -> {
                     Row(
@@ -392,40 +267,39 @@ private fun TodayWidget(
                     ) {
                         Text(
                             text = "Show upcoming events",
-                        modifier = Modifier.weight(1f),
                             color = SlateColors.InkMuted,
-                            fontSize = 13.sp
+                            fontSize = 14.sp
                         )
-                        SlateOutlinedButton("Allow calendar", onClick = onRequestCalendarPermission)
+                        SlateOutlinedButton("Allow", onClick = onRequestCalendarPermission)
                     }
                 }
                 is CalendarState.Loaded -> {
                     if (calendarState.events.isEmpty()) {
                         Text(
-                            text = "No events in the next 48 hours",
+                            text = "No upcoming events",
                             color = SlateColors.InkMuted,
-                            fontSize = 13.sp
+                            fontSize = 14.sp
                         )
                     } else {
-                        calendarState.events.take(2).forEach { ev ->
+                        calendarState.events.take(3).forEach { ev ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 2.dp),
+                                    .padding(vertical = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = if (ev.dayLabel == "Today") ev.timeLabel else "${ev.dayLabel} ${ev.timeLabel}",
                                     color = SlateColors.Ink,
-                                    fontSize = 13.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.width(108.dp),
+                                    modifier = Modifier.width(86.dp),
                                     maxLines = 1
                                 )
                                 Text(
                                     text = ev.title,
                                     color = SlateColors.Ink,
-                                    fontSize = 13.sp,
+                                    fontSize = 14.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -452,43 +326,40 @@ private fun ReadingWidget(
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Column {
-            Text(if (lastReadingApp == null) "Reading" else "Continue reading", color = SlateColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(12.dp))
+            Text("Continue Reading", color = SlateColors.InkMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
             if (primary != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                         Text(
                             text = primary.label,
                             color = SlateColors.Ink,
-                            fontSize = 22.sp,
+                            fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        }
-                    SlateSolidButton(if (lastReadingApp == null) "Open" else "Resume", onClick = { onLaunchApp(primary) })
+                        Text("Last used reader", color = SlateColors.InkMuted, fontSize = 13.sp)
+                    }
+                    SlateSolidButton("Resume", onClick = { onLaunchApp(primary) })
                 }
             } else {
                 Text(
-                    text = "Open a reading app to see it here.",
+                    text = "Open Kindle, KOReader, or Libby to track your last reader here.",
                     color = SlateColors.InkMuted,
-                    fontSize = 13.sp
+                    fontSize = 14.sp
                 )
             }
         }
 
         if (others.isNotEmpty()) {
-            Column {
-                Box(Modifier.fillMaxWidth().height(0.5.dp).background(SlateColors.RuleSoft))
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    others.forEach { app ->
-                        SlateOutlinedButton(app.label, modifier = Modifier.weight(1f), onClick = { onLaunchApp(app) })
-                    }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                others.forEach { app ->
+                    SlateOutlinedButton(app.label, onClick = { onLaunchApp(app) })
                 }
             }
         }
@@ -504,25 +375,41 @@ private fun AudioWidget(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
-            text = if (isAudioPlaying) "Now playing" else "No audio playing",
-            color = SlateColors.Ink,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold
-        )
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Audio", color = SlateColors.InkMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (isAudioPlaying) "Playing" else "Idle", color = SlateColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = if (isAudioPlaying) "Audio playing" else "Nothing playing",
+                color = SlateColors.Ink,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = if (isAudioPlaying) "Volume keys adjust audio" else "Volume keys move focus",
+                color = SlateColors.InkMuted,
+                fontSize = 13.sp
+            )
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(Modifier.weight(1f)) {
-                SlateOutlinedButton("Previous", modifier = Modifier.fillMaxWidth(), onClick = { onMediaAction("PREV") })
+                SlateOutlinedButton("Prev", modifier = Modifier.fillMaxWidth(), onClick = { onMediaAction("PREV") })
             }
             Box(Modifier.weight(1.4f)) {
                 if (isAudioPlaying) {
                     SlateSolidButton("Pause", modifier = Modifier.fillMaxWidth(), onClick = { onMediaAction("PLAY_PAUSE") })
                 } else {
-                    SlateSolidButton("Play", modifier = Modifier.fillMaxWidth(), onClick = { onMediaAction("PLAY_PAUSE") })
+                    SlateOutlinedButton("Play", modifier = Modifier.fillMaxWidth(), onClick = { onMediaAction("PLAY_PAUSE") })
                 }
             }
             Box(Modifier.weight(1f)) {
@@ -545,18 +432,16 @@ private fun AgendaWidget(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Agenda", color = SlateColors.Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Agenda", color = SlateColors.InkMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             if (calendarState is CalendarState.PermissionMissing) {
-                SlateOutlinedButton("Allow calendar", onClick = onRequestCalendarPermission)
+                SlateOutlinedButton("Allow", onClick = onRequestCalendarPermission)
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (tasks.isEmpty() && calendarState is CalendarState.Loaded && calendarState.events.isEmpty()) {
-                Text("No upcoming events or tasks", color = SlateColors.InkMuted, fontSize = 14.sp)
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (calendarState is CalendarState.Loaded) {
                 calendarState.events.take(2).forEach { ev ->
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -569,30 +454,29 @@ private fun AgendaWidget(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        Text(ev.dayLabel, color = SlateColors.InkMuted, fontSize = 11.sp)
+                        Text(ev.dayLabel, color = SlateColors.InkMuted, fontSize = 12.sp)
                     }
                 }
             }
 
-            tasks.take(2).forEach { task ->
+            tasks.take(3).forEach { task ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onToggleTask(task.id) }
-                    .heightIn(min = 28.dp),
+                        .clickable { onToggleTask(task.id) },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(16.dp)
-                            .border(1.5.dp, SlateColors.Ink),
+                            .size(18.dp)
+                            .border(1.5.dp, SlateColors.Ink, RoundedCornerShape(3.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         if (task.done) {
-                            Text("✓", color = SlateColors.Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("✓", color = SlateColors.Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(10.dp))
                     Text(
                         text = task.title,
                         color = if (task.done) SlateColors.InkMuted else SlateColors.Ink,
@@ -613,7 +497,18 @@ fun SlateOutlinedButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    SlateButton(text, modifier, solid = false, onClick)
+    Box(
+        modifier = modifier
+            .heightIn(min = 38.dp)
+            .widthIn(min = 38.dp)
+            .border(1.5.dp, SlateColors.Ink, RoundedCornerShape(4.dp))
+            .background(SlateColors.Paper, RoundedCornerShape(4.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text = text, color = SlateColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
 }
 
 @Composable
@@ -622,29 +517,15 @@ fun SlateSolidButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    SlateButton(text, modifier, solid = true, onClick)
-}
-
-@Composable
-private fun SlateButton(text: String, modifier: Modifier, solid: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(2.dp)
     Box(
         modifier = modifier
-            .heightIn(min = 40.dp)
-            .widthIn(min = 40.dp)
-            .background(if (solid) SlateColors.Ink else SlateColors.Paper, shape)
-            .border(1.dp, SlateColors.Ink, shape)
-            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .heightIn(min = 38.dp)
+            .widthIn(min = 38.dp)
+            .background(SlateColors.Ink, RoundedCornerShape(4.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text,
-            color = if (solid) SlateColors.Paper else SlateColors.Ink,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Text(text = text, color = SlateColors.Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }

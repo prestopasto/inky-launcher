@@ -77,6 +77,7 @@ fun ModalSheetOverlay(
     onRemoveWidgetSlot: (WidgetSlot) -> Unit,
     onMoveWidgetSlot: (String, Int) -> Unit,
     onCycleWidgetRenderMode: (Int) -> Unit,
+    onSelectWidgetSlot: (Int) -> Unit,
     onToggleInstalledOnly: (Boolean) -> Unit,
     onToggleLeftHanded: (Boolean) -> Unit,
     onToggleVolumeAudioRelease: (Boolean) -> Unit,
@@ -117,7 +118,13 @@ fun ModalSheetOverlay(
                                     .padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onSelectWidgetSlot(idx) }
+                                        .padding(vertical = 2.dp)
+                                ) {
                                     Text(
                                         text = slot.label,
                                         color = SlateColors.Ink,

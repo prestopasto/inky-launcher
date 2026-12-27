@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Slate widget section concepts</title>
+<style>
+/* ---------- comparison chrome (host theme) ---------- */
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--foreground,#1a1a1a);font-size:14px;line-height:1.45}
+.bar{display:flex;align-items:center;gap:10px;margin:0 0 20px;flex-wrap:wrap}
+.bar span{color:var(--muted-foreground,#666)}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:var(--radius,8px);background:var(--secondary,#eee)}
+.seg button{font:inherit;font-weight:500;border:0;background:none;color:var(--foreground,#1a1a1a);min-width:40px;padding:5px 12px;border-radius:calc(var(--radius,8px) - 2px);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--primary,#111);color:var(--primary-foreground,#fff)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 24px}
+.concept h2{font-size:17px;font-weight:650;margin:0 0 4px;letter-spacing:-.01em}
+.concept .why{margin:0 0 14px;color:var(--muted-foreground,#666);min-height:2.9em;text-wrap:pretty}
+.notes{align-self:center}
+.notes h2{font-size:17px;font-weight:650;margin:0 0 8px}
+.notes p{margin:0 0 18px;text-wrap:pretty}
+.notes table{border-collapse:collapse;width:100%;font-size:13px}
+.notes th,.notes td{text-align:left;vertical-align:top;padding:9px 8px 9px 0;border-top:1px solid var(--border,#ddd);font-weight:400}
+.notes thead td{border-top:0}.notes thead th{border-top:0;font-weight:650;padding-top:0}
+.notes tbody th{color:var(--muted-foreground,#666);width:27%}
+@media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}.concept .why{min-height:0}.concept,.notes{max-width:400px}}
+
+/* ---------- device ---------- */
+.device{background:#191919;border-radius:20px;padding:6px;border:1px solid var(--border,#444)}
+.fit{border-radius:14px;overflow:hidden}
+/* 412 x 824 dp; every size below is a real dp value, scaled as a whole */
+.scr{--ink:#000;--soft:#383838;--rule:#888;position:relative;width:412px;height:824px;background:#fff;color:var(--ink);overflow:hidden;
+  font-family:Roboto,"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:16px;line-height:1.25;user-select:none;-webkit-user-select:none;-webkit-font-smoothing:antialiased}
+.scr button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent}
+.scr button:focus-visible,.scr [tabindex]:focus-visible{outline:2px solid #000;outline-offset:-2px;border-radius:6px}
+.scr svg{display:block;flex:none}
+.scr h3,.scr p{margin:0}
+.status{position:absolute;top:0;left:0;right:0;height:30px;display:flex;align-items:center;justify-content:space-between;padding:6px 19px 0 26px;font-size:14px;font-weight:500}
+.status i{display:flex;gap:6px;align-items:center;font-style:normal;margin-left:auto}
+.abs{position:absolute}
+.dot{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;position:relative}
+.on>.dot,.dot.solid{background:#000;color:#fff}
+.live::after{content:"";position:absolute;right:3px;top:5px;width:7px;height:7px;border-radius:50%;background:#000;border:2px solid #fff}
+.tick{width:16px;height:1px;background:var(--rule);margin:0 auto}
+.hair{height:1px;background:var(--rule)}
+
+/* ---------- lower half (final) ---------- */
+.apps{position:absolute;left:26px;width:310px;bottom:34px}
+.app{display:flex!important;align-items:center;gap:22px;width:100%;height:56px;padding:0 4px!important;font-size:20px!important;font-weight:500!important}
+.app+.app{border-top:1px solid var(--rule)!important}
+.rail{position:absolute;right:9px;width:44px;bottom:26px;display:flex;flex-direction:column}
+.rail .l{flex:1;min-height:0;width:30px;margin:0 auto!important;border-radius:15px;text-align:center!important;font-size:12.5px!important;font-weight:700!important;line-height:1!important}
+.rail .l.none{color:var(--rule);font-size:10.5px!important;font-weight:500!important}
+.rail .l.on{background:#000;color:#fff}
+.rail .s{height:42px;display:grid;place-items:center;width:44px}
+.home{position:absolute;bottom:9px;left:156px;width:100px;height:4px;border-radius:2px;background:#555}
+
+/* ---------- widget contents ---------- */
+.stage{position:absolute;overflow:hidden}
+.w{height:100%;display:flex;flex-direction:column}
+.w .grow{flex:1}
+.sub{color:var(--soft);font-size:14px}
+.time{font-weight:700;font-variant-numeric:tabular-nums;line-height:.8;letter-spacing:-.045em}
+.ev{display:flex;gap:14px;align-items:baseline;padding:5px 0;font-size:16px}
+.ev b{width:72px;flex:none;font-weight:700;font-variant-numeric:tabular-nums}
+.ev span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pillb{display:inline-flex!important;align-items:center;justify-content:center;height:44px;border-radius:22px!important;padding:0 24px!important;font-size:16px!important;font-weight:700!important;background:#000!important;color:#fff!important}
+.sibs{display:flex;justify-content:space-between}
+.sibs button{display:flex;align-items:center;gap:8px;height:44px;font-size:15px;font-weight:500}
+.big{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.08}
+.med{display:flex;align-items:center;gap:26px}
+.med button{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;font-weight:700;font-size:17px}
+.med .play{width:60px;height:60px;background:#000;color:#fff}
+.chk{display:flex!important;align-items:center;gap:12px;width:100%;min-height:36px;font-size:16px!important}
+.box{width:17px;height:17px;border:1.5px solid #000;border-radius:3px;display:grid;place-items:center;flex:none}
+.done .box{background:#000;color:#fff}
+.done .tx{text-decoration:line-through;color:var(--soft)}
+/* hosted (RemoteViews) widgets keep their own layout */
+.hosted{height:100%;display:flex;flex-direction:column}
+.hh{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;height:40px;flex:none}
+.hh button{margin-left:auto!important;width:40px;height:40px;display:grid;place-items:center}
+.scroll{overflow-y:auto;flex:1;scrollbar-width:none;overscroll-behavior:contain}
+.scroll::-webkit-scrollbar{display:none}
+.th{display:flex;gap:12px;align-items:center;height:56px;border-top:1px solid #ccc}
+.th div{min-width:0;flex:1}
+.th .t{font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th .m{font-size:13px;color:var(--soft)}
+.th em{font-style:normal;font-size:13px;font-weight:700;flex:none}
+.th em.ask{background:#000;color:#fff;border-radius:11px;padding:3px 9px}
+.nt{font-size:15px;padding:9px 0;border-top:1px solid #ccc}
+
+/* index of widgets, set like the app list */
+.idx{height:100%;display:flex;flex-direction:column}
+.idx .cols{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:44px;column-gap:8px;align-content:start}
+.idx .cols button{display:flex;align-items:center;gap:12px;font-size:17px;font-weight:500;height:42px;padding:0 12px;border-radius:21px;white-space:nowrap}
+.idx .cols .on{background:#000;color:#fff}
+.idx .foot{margin-top:auto;border-top:1px solid var(--rule);display:flex;justify-content:space-between;padding:0 12px}
+.idx .foot button{display:flex;align-items:center;gap:10px;height:44px;font-size:15px;font-weight:700}
+
+/* A */
+.wrail{position:absolute;right:9px;width:44px;display:flex;flex-direction:column}
+.wrail button{width:44px;height:44px;display:grid;place-items:center}
+/* B */
+.mast{position:absolute;left:26px;right:9px;top:32px;height:48px;display:flex;align-items:center}
+.mast .time{font-size:48px;margin-right:16px}
+.mast .d{font-size:14px;line-height:1.25;flex:1}
+.mast .d b{display:block;font-size:15px}
+.mast button{width:44px;height:44px;display:grid;place-items:center}
+.words{position:absolute;left:12px;right:9px;height:44px;display:flex;align-items:center}
+.words button{height:44px;display:flex;align-items:center}
+.words button span{display:flex;align-items:center;gap:6px;height:32px;border-radius:16px;padding:0 14px;font-size:15.5px;font-weight:500;white-space:nowrap}
+.words .on span{background:#000;color:#fff;font-weight:700}
+.words .more{margin-left:auto!important;width:44px;justify-content:center}
+.words .more span{padding:0;font-weight:700}
+.words .pip{width:7px;height:7px;border-radius:50%;background:currentColor}
+/* C */
+.seam{position:absolute;left:26px;right:9px;height:44px;display:flex;align-items:center}
+.seam .hair{flex:1}
+.seam .back{display:flex;align-items:center;gap:8px;height:44px;padding:0 10px 0 14px;font-size:15px;font-weight:700}
+.seam .key{width:44px;height:44px;display:grid;place-items:center}
+
+/* settings */
+.set{position:absolute;inset:0;background:#fff;z-index:5;padding:36px 26px 0}
+.set header{display:flex;align-items:center;justify-content:space-between;height:52px;font-size:26px;font-weight:700;letter-spacing:-.02em}
+.ib{width:44px;height:44px;display:grid!important;place-items:center}
+.set .row{display:flex;align-items:center;gap:16px;height:50px;border-top:1px solid var(--rule);font-size:18px;font-weight:500;width:100%}
+.set .row .grow{flex:1}
+.set .row small{font-size:13px;color:var(--soft);font-weight:400;margin-left:8px}
+.set .ib[disabled]{color:#999;cursor:default}
+.set .sw{width:42px;height:24px;border:1.5px solid #000;border-radius:12px;padding:3px;display:flex}
+.set .sw::after{content:"";width:15px;height:15px;border-radius:50%;border:1.5px solid #000}
+.set [aria-checked=true] .sw{background:#000;justify-content:flex-end}
+.set [aria-checked=true] .sw::after{background:#fff}
+.set .gap{height:26px;border-top:1px solid var(--rule)}
+</style>
+</head>
+<body>
+<div class="bar"><span id="cl">Widgets installed</span>
+  <div class="seg" role="group" aria-labelledby="cl" id="count"></div></div>
+
+<div class="grid">
+  <section class="concept"><h2>A. One rail</h2>
+    <p class="why">Widgets join the thumb rail as icons. The black circle that marks ★ also marks the current widget.</p>
+    <div class="device"><div class="fit"><div class="scr" data-c="A"></div></div></div></section>
+  <section class="concept"><h2>B. Standing clock</h2>
+    <p class="why">Time, date and Settings never leave. Widgets change beneath them, chosen by name.</p>
+    <div class="device"><div class="fit"><div class="scr" data-c="B"></div></div></div></section>
+  <section class="concept"><h2>C. Open page</h2>
+    <p class="why">The widget gets the full width. One circle opens the index, and ↺ flips back to the last widget.</p>
+    <div class="device"><div class="fit"><div class="scr" data-c="C"></div></div></div></section>
+  <section class="notes"><h2>Start with A</h2>
+    <p>It adds no new shapes to learn, and every widget is one tap away in a fixed place. Pick B if you want the time visible beside Notion, or C if your hosted widgets need the full width.</p>
+    <table><thead><tr><td></td><th>A</th><th>B</th><th>C</th></tr></thead><tbody>
+      <tr><th>Widget area, dp</th><td>334 × 264</td><td>396 × 184</td><td>396 × 232</td></tr>
+      <tr><th>Taps to switch</th><td>1</td><td>1</td><td>1 to the last, 2 to any</td></tr>
+      <tr><th>One widget</th><td>Only the gear stays</td><td>Names go, widget grows</td><td>Circle becomes the gear</td></tr>
+      <tr><th>Too many to fit</th><td>⋯ opens the index</td><td>+4 opens the index</td><td>No change</td></tr>
+      <tr><th>Settings</th><td>1 tap</td><td>1 tap</td><td>2 taps</td></tr>
+      <tr><th>Trade-off</th><td>Narrower widgets</td><td>Shorter widgets</td><td>Other widgets are hidden</td></tr>
+    </tbody></table></section>
+</div>
+
+<script>
+(() => {
+const P = { // 24px line icons
+  today:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.4 2"/>',
+  notion:'<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M9 16V8l6 8V8"/>',
+  t3:'<path d="M3.5 7.5h8M7.500 7.500V17M14 7.500h6l-3.500 3.700c2.300 0 3.800 1 3.800 2.900S18.800 17 17 17c-1.400 0-2.500-.5-3.200-1.500"/>',
+  reading:'<path d="M12 6.500C10 5 7 4.500 3.500 4.800v13.400c3.500-.3 6.500.2 8.500 1.700 2-1.500 5-2 8.500-1.700V4.800C17 4.500 14 5 12 6.500zM12 6.500v13.400"/>',
+  audio:'<path d="M4 15v-2.500a8 8 0 0 1 16 0V15"/><rect x="3.500" y="14" width="4" height="6" rx="1.500"/><rect x="16.500" y="14" width="4" height="6" rx="1.500"/>',
+  agenda:'<path d="M9 6.500h11M9 12h11M9 17.500h11M4.500 6.500h.01M4.500 12h.01M4.500 17.500h.01"/>',
+  todoist:'<circle cx="12" cy="12" r="8.500"/><path d="M8.300 12.300l2.600 2.500 4.800-5.300"/>',
+  keep:'<path d="M9 17.500h6M10 20.500h4M8.800 14.500a6 6 0 1 1 6.400 0v3H8.800z"/>',
+  calendar:'<rect x="3.500" y="5" width="17" height="15.500" rx="2"/><path d="M3.500 9.500h17M8 3v4M16 3v4M8 13h.01M12 13h.01M16 13h.01M8 16.700h.01M12 16.700h.01"/>',
+  chrome:'<circle cx="12" cy="12" r="8.500"/><path d="M15.800 8.200l-2.300 5.300-5.300 2.300 2.300-5.300z"/>',
+  maps:'<path d="M12 18.500s-5.500-4.700-5.500-9.300a5.500 5.500 0 0 1 11 0c0 4.600-5.500 9.300-5.500 9.300zM6.500 21h11"/><circle cx="12" cy="9.200" r="1.900"/>',
+  libby:'<path d="M5 4h4v16H5zM9 6h4v14H9zM13.500 7l3.800-1 3.200 13-3.800 1z"/>',
+  note:'<path d="M5 20l1-4.500L16.500 5 20 8.500 9.500 19zM14 7.500l3.500 3.500"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M10.200 3.500h3.600l.5 2.500 1.700 1 2.500-.9 1.800 3.100-1.900 1.700v2.200l1.900 1.700-1.800 3.100-2.500-.9-1.700 1-.5 2.500h-3.600L9.700 18 8 17l-2.500.9-1.800-3.100 1.900-1.700v-2.200L3.700 9.200l1.800-3.100L8 7l1.700-1z"/>',
+  replay:'<path d="M3.500 12a8.500 8.500 0 1 0 2.700-6.200L3.500 8.500M3.500 3.500v5h5"/>',
+  more:'<path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>', up:'<path d="M12 19V5M6 11l6-6 6 6"/>', plus:'<path d="M12 5v14M5 12h14"/>',
+  check:'<path d="M5 12.500l4.500 4.500L19 7.500" stroke-width="3"/>',
+  grid:'<rect x="4.500" y="4.500" width="6" height="6" rx="1"/><rect x="13.500" y="4.500" width="6" height="6" rx="1"/><rect x="4.500" y="13.500" width="6" height="6" rx="1"/><rect x="13.500" y="13.500" width="6" height="6" rx="1"/>'
+};
+const F = { star:'<path d="M12 2.500l2.900 5.880 6.500.94-4.700 4.580 1.100 6.480L12 17.320l-5.800 3.060 1.100-6.480L2.600 9.320l6.500-.94z"/>',
+  play:'<path d="M8 5l11 7-11 7z"/>', pause:'<path d="M7 5h3.600v14H7zM13.400 5H17v14h-3.600z"/>' };
+const ic = (n,s=22) => F[n]
+  ? `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${F[n]}</svg>`
+  : `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+
+const W = { today:'Today', notion:'Notion', t3:'T3 Code', reading:'Reading', audio:'Audio', agenda:'Agenda', todoist:'Todoist', keep:'Keep' };
+const HOSTED = new Set(['notion','t3','todoist','keep']);
+const POOL = Object.keys(W);
+const APPS = [['Calendar','calendar'],['Chrome','chrome'],['Keep','keep'],['Kindle','reading'],['KOReader','reading'],['Libby','libby'],['Maps','maps'],['Notion','notion'],['Quick Note','note'],['T3 Code','t3'],['Todoist','todoist']];
+const FAV = ['Kindle','Libby','Calendar','Chrome'], REC = ['Notion','KOReader','T3 Code'];
+const LET = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ','#'];
+
+const btn = (act,label,html,cls='') => `<button type="button" data-act="${act}" aria-label="${label}" class="${cls}">${html}</button>`;
+const phones = [...document.querySelectorAll('.scr')].map(el => ({ el, c:el.dataset.c, slots:[], cur:'today', prev:null, view:'widget', rail:'★', only:false, playing:true, done:{} }));
+
+/* ----- widget contents ----- */
+const EV = [['1:00 PM','Lunch with Sam'],['3:30 PM','Library pickup'],['7:00 PM','Book club, Oak Street']];
+const ev = n => EV.slice(0,n).map(e=>`<div class="ev"><b>${e[0]}</b><span>${e[1]}</span></div>`).join('');
+const chk = (p,id,t) => `<button type="button" role="checkbox" aria-checked="${!!p.done[id]}" data-act="chk:${id}" class="chk ${p.done[id]?'done':''}"><span class="box">${p.done[id]?ic('check',13):''}</span><span class="tx">${t}</span></button>`;
+const content = {
+  today(p){
+    if(p.c==='A') return `<div class="w" style="padding:18px 0 10px"><div class="time" style="font-size:92px;margin-left:-5px">12:14</div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:20px;font-size:18px;font-weight:700"><span>Sunday, Dec 27</span><span>54°<span class="sub" style="font-weight:400;margin-left:8px">at 11:30</span></span></div>
+      <div class="grow"></div>${ev(3)}</div>`;
+    if(p.c==='B') return `<div class="w" style="padding:14px 0 8px"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><span style="font-size:24px;font-weight:700;letter-spacing:-.02em">Lunch with Sam at 1:00</span></div>
+      <div class="sub">Corner Table, 18 Mill Road</div><div class="grow"></div><div class="hair" style="margin-bottom:6px"></div>
+      ${EV.slice(1).map(e=>`<div class="ev"><b>${e[0]}</b><span>${e[1]}</span></div>`).join('')}</div>`;
+    return `<div class="w" style="padding:14px 0 4px"><div style="display:flex;justify-content:space-between"><div class="time" style="font-size:124px;margin-left:-7px">12:14</div></div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:24px;font-size:20px;font-weight:700"><span>Sunday, Dec 27</span><span>54°<span class="sub" style="font-weight:400;margin-left:8px">at 11:30</span></span></div><div class="grow"></div>${ev(2)}</div>`;
+  },
+  reading:()=>`<div class="w" style="padding:14px 0 4px"><div class="big">Kindle</div><div class="sub" style="margin:6px 0 16px">Last opened 9:40 last night</div>
+    <div>${btn('noop','Resume Kindle','Resume','pillb')}</div><div class="grow"></div>
+    <div class="sibs">${[['KOReader','reading'],['Libby','libby'],['Readwise','note']].map(a=>btn('noop','Open '+a[0],ic(a[1],20)+a[0])).join('')}</div></div>`,
+  audio:p=>`<div class="w" style="padding:14px 0 12px"><div class="big">Project Hail Mary</div><div class="sub" style="margin-top:6px;font-size:16px">Chapter 12, in Libby</div><div class="grow"></div>
+    <div class="med">${btn('noop','Back 15 seconds','−15')}${btn('play',p.playing?'Pause':'Play',ic(p.playing?'pause':'play',28),'play')}${btn('noop','Forward 30 seconds','+30')}</div></div>`,
+  agenda:p=>`<div class="w" style="padding:14px 0 8px">${ev(2)}<div class="hair" style="margin:8px 0"></div>${chk(p,'a1','Return library books')}${chk(p,'a2','Charge the stylus')}</div>`,
+  notion:p=>`<div class="hosted"><div class="hh">${ic('notion',22)}Weekly plan${btn('noop','New page',ic('plus',20))}</div>
+    <div class="scroll" tabindex="0" aria-label="Weekly plan, scrolls">${['Finish chapter 4 notes','Send reading list to Ana','Outline January goals','Review saved highlights','Book dentist','Plan the garden beds','Renew library card'].map((t,i)=>chk(p,'n'+i,t)).join('')}</div></div>`,
+  t3:()=>`<div class="hosted"><div class="hh">${ic('t3',24)}Threads${btn('noop','New thread',ic('plus',20))}</div>
+    <div class="scroll" tabindex="0" aria-label="Threads, scrolls">${[['Widget section concepts','slate-launcher','Working'],['Fix rail hitboxes near #','slate-launcher','Reply',1],['Import Kindle highlights','notes-sync','Done'],['Bump Gradle to 9','slate-launcher','Done'],['Weekly digest script','home-scripts','Done']].map(t=>`<div class="th"><div><p class="t">${t[0]}</p><p class="m">${t[1]}</p></div><em class="${t[3]?'ask':''}">${t[2]}</em></div>`).join('')}</div></div>`,
+  todoist:p=>`<div class="hosted"><div class="hh">${ic('todoist',22)}Due today${btn('noop','Add task',ic('plus',20))}</div><div class="scroll" tabindex="0" aria-label="Tasks, scrolls">${['Water the plants','Pay electricity bill','Call Mum','Pick up parcel','Pack for Tuesday'].map((t,i)=>chk(p,'d'+i,t)).join('')}</div></div>`,
+  keep:()=>`<div class="hosted"><div class="hh">${ic('keep',22)}Notes${btn('noop','New note',ic('plus',20))}</div><div class="scroll" tabindex="0" aria-label="Notes, scrolls">${['Books to try: Piranesi, Stoner, The Dispossessed','Wi-Fi at the cabin is on the fridge','Soup: leeks, potatoes, stock, cream','Gift ideas for Jo'].map(t=>`<div class="nt">${t}</div>`).join('')}</div></div>`
+};
+const index = p => `<div class="idx"><div class="cols">${p.slots.map(k=>btn('go:'+k,W[k],ic(k,22)+W[k],k===p.cur?'on':'')).join('')}</div>
+  <div class="foot">${btn('settings','Settings',ic('gear',20)+'Settings')}${p.c==='C'?'':btn('widget','Close',ic('x',20)+'Close')}</div></div>`;
+const empty = () => `<div class="w" style="padding:22px 0"><div class="big">No widgets</div><div class="sub" style="margin:8px 0 16px">Add one to use this space.</div><div>${btn('settings','Add widget','Add widget','pillb')}</div></div>`;
+
+const stage = (p,x,y,w,h) => { // built-ins align to the 26dp text margin; hosted widgets get the full rectangle
+  const t = p.view==='index' ? `<div style="height:100%;padding:4px ${412-x-w>40?0:6}px 0 ${14-x}px">${index(p)}</div>`
+    : !p.cur ? `<div style="height:100%;padding-left:${26-x}px">${empty()}</div>`
+    : `<div style="height:100%;padding:0 ${412-x-w>40?8:26-(412-x-w)}px 0 ${26-x}px">${content[p.cur](p)}</div>`;
+  return `<div class="stage" data-stage="${p.view==='widget'&&!HOSTED.has(p.cur)?'own':'hosted'}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${t}</div>`;
+};
+
+/* ----- the three switchers ----- */
+const cx = document.createElement('canvas').getContext('2d');
+const wordW = k => { cx.font='700 15.5px Roboto,"Helvetica Neue",Helvetica,Arial,sans-serif'; return cx.measureText(W[k]).width+30+(k==='audio'?13:0); };
+const top = {
+  A(p){
+    const max=5, over=p.slots.length>max; let vis=over?p.slots.slice(0,max-1):p.slots;
+    if(p.slots.length<2) vis=[];
+    const hid = over && !vis.includes(p.cur);
+    return { end:310, html: stage(p,8,32,334,264)
+      + `<div class="hair abs" style="left:26px;width:310px;top:303px"></div>`
+      + `<div class="wrail" style="top:32px">${btn('settings','Settings',ic('gear',22))}${vis.length?'<div class="tick" style="margin:1px auto 2px"></div>':''}
+        ${vis.map(k=>btn('go:'+k,W[k],`<span class="dot ${k==='audio'&&p.playing&&p.cur!==k?'live':''}">${ic(k,21)}</span>`,k===p.cur&&p.view==='widget'?'on':'')).join('')}
+        ${over?btn('index','All widgets',`<span class="dot">${ic(hid&&p.view==='widget'?p.cur:'more',21)}</span>`,hid||p.view==='index'?'on':''):''}</div>
+        <div class="tick abs" style="right:23px;top:303px"></div>`, clock:p.cur!=='today' };
+  },
+  B(p){
+    const one=p.slots.length<2, avail=391; let vis=[...p.slots], sum=a=>a.reduce((s,k)=>s+wordW(k),0);
+    if(sum(vis)>avail){ while(sum(vis)>avail-46) vis.pop();
+      if(p.cur && !vis.includes(p.cur)){ vis.pop(); while(sum([...vis,p.cur])>avail-46) vis.pop(); vis.push(p.cur); } }
+    const n=p.slots.length-vis.length;
+    return { end:320, html:`<div class="mast"><div class="time">12:14</div><div class="d"><b>Sunday, Dec 27</b>54° at 11:30</div>${btn('settings','Settings',ic('gear',22))}</div>`
+      + stage(p,8,82,396,one||p.view==='index'?234:184)
+      + (one||p.view==='index'?'':`<div class="words" style="top:272px">${vis.map(k=>btn('go:'+k,W[k],`<span>${W[k]}${k==='audio'&&p.playing?'<i class="pip"></i>':''}</span>`,k===p.cur&&p.view==='widget'?'on':'')).join('')}${n?btn('index',n+' more widgets',`<span>+${n}</span>`,'more'):''}</div>`)
+      , clock:false };
+  },
+  C(p){
+    const one=p.slots.length<2, b=p.prev&&p.slots.includes(p.prev)&&p.prev!==p.cur?p.prev:null, open=p.view==='index';
+    return { end:312, html: stage(p,8,32,396,232)
+      + `<div class="seam" style="top:267px"><div class="hair"></div>${b&&!open?btn('go:'+b,'Back to '+W[b],ic('replay',18)+W[b],'back'):'<span style="width:12px"></span>'}
+        ${one?btn('settings','Settings',`<span class="dot solid">${ic('gear',21)}</span>`,'key'):btn(open?'widget':'index',open?'Close index':'All widgets, showing '+(W[p.cur]||''),`<span class="dot solid">${ic(open?'x':p.cur||'grid',21)}</span>`,'key')}</div>`, clock:p.cur!=='today' };
+  }
+};
+
+/* ----- finalized lower half ----- */
+function lower(p,end){
+  const pop=new Set(APPS.map(a=>a[0][0].toUpperCase())), by=n=>APPS.find(a=>a[0]===n);
+  const list = p.rail==='★'?FAV.map(by):p.rail==='↺'?REC.map(by):APPS.filter(a=>a[0][0].toUpperCase()===p.rail);
+  const letters=LET.filter(l=>!p.only||pop.has(l));
+  return `<div class="apps">${list.map(a=>btn('noop','Open '+a[0],ic(a[1],25)+a[0],'app')).join('')}</div>
+    <div class="rail" style="top:${end+4}px">${letters.map(l=>btn('rail:'+l,l,l,`l ${pop.has(l)?'':'none'} ${p.rail===l?'on':''}`)).join('')}
+    <div class="tick" style="margin:3px auto 2px"></div>${btn('rail:↺','Recent apps',`<span class="dot">${ic('replay',21)}</span>`,'s '+(p.rail==='↺'?'on':''))}${btn('rail:★','Favorites',`<span class="dot">${ic('star',21)}</span>`,'s '+(p.rail==='★'?'on':''))}</div><div class="home"></div>`;
+}
+const settings = p => { const add=POOL.filter(k=>!p.slots.includes(k));
+  return `<div class="set"><header>Settings${btn('widget','Close settings',ic('x',24),'ib')}</header>
+  ${p.slots.map((k,i)=>`<div class="row">${ic(k,22)}<span class="grow">${W[k]}${HOSTED.has(k)?'<small>Android widget</small>':''}</span><button type="button" class="ib" data-act="up:${k}" aria-label="Move ${W[k]} up" ${i?'':'disabled'}>${ic('up',20)}</button>${btn('rm:'+k,'Remove '+W[k],ic('x',20),'ib')}</div>`).join('')}
+  ${add.length?btn('add:'+add[0],'Add '+W[add[0]],ic('plus',22)+`<span class="grow">Add ${W[add[0]]}</span>`,'row'):''}
+  <div class="gap"></div>
+  <button type="button" role="switch" aria-checked="${p.only}" data-act="only" class="row"><span class="grow">Hide unused rail letters</span><span class="sw"></span></button></div>`; };
+
+function render(p){
+  const sc=p.el.querySelector('.scroll'), y=sc?sc.scrollTop:0, was=p.last, f=p.el.contains(document.activeElement)?document.activeElement.dataset.act:null;
+  const t=top[p.c](p);
+  p.el.innerHTML=`<div class="status">${t.clock?'12:14':''}<i><svg width="17" height="14" viewBox="0 0 20 16" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round"><path d="M2 6c4.600-4.300 11.400-4.300 16 0M5.300 9.600c2.700-2.500 6.700-2.500 9.400 0"/><circle cx="10" cy="13.200" r="1" fill="#000"/></svg><svg width="24" height="13" viewBox="0 0 24 13"><rect x=".75" y=".75" width="20" height="11.500" rx="3" fill="none" stroke="#000" stroke-width="1.500"/><rect x="3" y="3" width="13" height="7" rx="1"/><rect x="22" y="4" width="2" height="5" rx="1"/></svg></i></div>`
+    + t.html + lower(p,t.end) + (p.view==='settings'?settings(p):'');
+  if(p.view==='settings') p.el.querySelectorAll(':scope > :not(.set)').forEach(n=>n.inert=true);
+  p.last=p.cur; const s2=p.el.querySelector('.scroll'); if(s2&&was===p.cur) s2.scrollTop=y;
+  if(f){ const all=[...p.el.querySelectorAll('[data-act]')].filter(n=>!n.closest('[inert]')); (all.find(n=>n.dataset.act===f)||all[0])?.focus({preventScroll:true}); }
+}
+function go(p,k){ if(k!==p.cur){ p.prev=p.cur; p.cur=k; } p.view='widget'; }
+function act(p,a){
+  const i=a.indexOf(':'), v=i<0?a:a.slice(0,i), k=a.slice(i+1), s=p.slots;
+  if(v==='noop') return;
+  if(v==='go') go(p,k);
+  else if(v==='index') p.view=p.view==='index'?'widget':'index';
+  else if(v==='widget'||v==='settings') p.view=v;
+  else if(v==='rail') p.rail=k;
+  else if(v==='chk') p.done[k]=!p.done[k];
+  else if(v==='play') p.playing=!p.playing;
+  else if(v==='only') p.only=!p.only;
+  else if(v==='up'){ const n=s.indexOf(k); [s[n-1],s[n]]=[s[n],s[n-1]]; }
+  else if(v==='add'){ s.push(k); p.cur=p.cur||k; }
+  else if(v==='rm'){ s.splice(s.indexOf(k),1); if(p.prev===k)p.prev=null; if(p.cur===k){ p.cur=s.includes(p.prev)?p.prev:s[0]||null; p.prev=null; } }
+  render(p);
+}
+phones.forEach(p=>{
+  let x=null, moved=false;
+  p.el.addEventListener('pointerdown',e=>{ moved=false; x=e.target.closest('[data-stage=own]')?e.clientX:null; }); // hosted widgets are never intercepted
+  p.el.addEventListener('pointerup',e=>{ if(x===null) return; const d=e.clientX-x, n=p.slots.length; x=null;
+    if(Math.abs(d)>45&&n>1){ moved=true; go(p,p.slots[(p.slots.indexOf(p.cur)+(d<0?1:-1)+n)%n]); render(p); } });
+  p.el.addEventListener('click',e=>{ if(moved){moved=false;return;} const b=e.target.closest('[data-act]'); if(b&&!b.disabled) act(p,b.dataset.act); });
+});
+
+/* ----- comparison controls ----- */
+const seg=document.getElementById('count');
+function setCount(n){
+  seg.innerHTML=[1,3,5,8].map(c=>`<button type="button" aria-pressed="${c===n}" data-n="${c}">${c}</button>`).join('');
+  phones.forEach(p=>{ p.slots=POOL.slice(0,n); if(!p.slots.includes(p.cur)) p.cur='today'; if(!p.slots.includes(p.prev)) p.prev=null; p.view='widget'; render(p); });
+}
+seg.addEventListener('click',e=>{ const b=e.target.closest('button'); if(b){ setCount(+b.dataset.n); seg.querySelector('[aria-pressed=true]').focus(); } });
+phones[2].cur='notion'; phones[2].prev='today';
+setCount(5);
+const fit=()=>phones.forEach(p=>{ p.el.style.zoom=p.el.parentNode.clientWidth/412; });
+fit(); new ResizeObserver(fit).observe(document.querySelector('.grid'));
+})();
+</script>
+</body>
+</html>

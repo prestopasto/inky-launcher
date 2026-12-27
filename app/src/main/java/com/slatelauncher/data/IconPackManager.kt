@@ -26,6 +26,16 @@ class LoadedIconPack(
         val day = LocalDate.now().dayOfMonth
         val drawableName = filterMap.resolveDrawable(entry.packageName, entry.activityName, day)
             ?: return null
+        return loadNamedDrawable(drawableName)
+    }
+
+    fun loadDrawableForPackage(targetPackage: String): Drawable? {
+        val day = LocalDate.now().dayOfMonth
+        val drawableName = filterMap.resolveDrawable(targetPackage, "", day) ?: return null
+        return loadNamedDrawable(drawableName)
+    }
+
+    private fun loadNamedDrawable(drawableName: String): Drawable? {
         val resId = resources.getIdentifier(drawableName, "drawable", packageName)
             .takeIf { it != 0 }
             ?: resources.getIdentifier(drawableName, "mipmap", packageName)

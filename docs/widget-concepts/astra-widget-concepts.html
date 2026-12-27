@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slate widget concepts</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px system-ui;color:var(--foreground,#111)}
+main{display:flex;justify-content:space-evenly;flex-wrap:wrap;gap:16px}
+article{width:min(310px,100%);container-type:inline-size}
+h2{font-size:16px;margin:0 0 4px}
+p{font-size:13px;color:var(--muted-foreground,inherit);margin:0 0 12px}
+.screen{background:#fff;color:#000;aspect-ratio:1/2;padding:0 5.8cqw;position:relative;display:flex;flex-direction:column;font:4.4cqw Arial,sans-serif;outline:1px solid var(--border,#bbb);outline-offset:-1px}
+header,nav,.row,.spread,.app,.event,button,.center,.days,.book{display:flex;align-items:center}
+header,.spread,nav,.days{justify-content:space-between}
+header{height:10cqw;font-size:3.45cqw;font-weight:bold}
+svg{width:6cqw;height:6cqw;flex:none}
+button{font:inherit;border:0;background:none;color:inherit;cursor:pointer;padding:0;justify-content:center;min-height:12cqw}
+button:focus-visible{outline:2px dashed currentColor;outline-offset:-2px}
+section{height:66cqw;display:flex;flex-direction:column;border-bottom:1px solid}
+nav{height:14cqw;flex:none}
+nav button{min-width:12cqw}
+nav>button:last-child{margin-left:auto;justify-content:end}
+.dock{display:flex;flex:1;max-width:74cqw;justify-content:space-between}
+.center{justify-content:center;width:10cqw;height:10cqw;border-radius:50%}
+.on,.star,.play{background:#000;color:#fff}
+.host{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly;overflow:auto}
+.time{font:20cqw/.96 Georgia,serif;letter-spacing:-1.3cqw}
+.date{text-align:right;font-size:4.8cqw;line-height:1.2}
+.days span{text-align:center;font-size:3.2cqw}
+.days b{display:grid;place-items:center;width:8cqw;height:8cqw;margin-top:1cqw;border-radius:50%;font-size:4cqw}
+.event{gap:3cqw;font-size:4.45cqw;min-height:9cqw}
+.event b{font-size:3.85cqw;width:17cqw}
+.event span{margin-left:auto;font-size:3.65cqw}
+.pick{gap:1.6cqw;font-weight:bold;font-size:5cqw}
+.pick svg{width:4cqw}
+.clock{width:34cqw;height:34cqw}
+.big{font-size:9.8cqw;letter-spacing:-.5cqw;line-height:1.07}
+.title{font-size:6cqw;letter-spacing:-.2cqw;font-weight:bold}
+.list{overflow:auto;scrollbar-width:none}
+.list button,.menu button{gap:3cqw;justify-content:start;text-align:left;width:100%}
+.list button{min-height:11cqw}
+.list small{margin-left:auto}
+.menu{display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:0 2cqw;overflow:auto;scrollbar-width:none}
+.menu button{font-size:4.3cqw;min-height:12.5cqw}
+.menu strong{margin-left:auto}
+.book{gap:5cqw}
+.cover{width:24cqw;height:33cqw;border:1px solid;display:grid;place-items:center;font: bold 4cqw Georgia;text-align:center;background:repeating-radial-gradient(circle at 50% 98%,black 0 .4cqw,white .5cqw 1.6cqw)}
+.cover span{background:white;padding:1cqw}
+.controls{display:flex;align-items:center;justify-content:space-evenly}
+.play{border-radius:50%;width:12cqw}
+progress{appearance:none;width:100%;height:1.5cqw;border:1px solid;background:white;color:black}
+progress::-webkit-progress-bar{background:white}progress::-webkit-progress-value{background:black}
+.lower{flex:1;display:flex;justify-content:space-between;padding:4cqw 0 2cqw}
+.apps{align-self:end;width:74cqw}
+.app{height:14cqw;gap:4cqw;font-size:4.8cqw;font-weight:600;padding-left:1cqw}
+.app+.app{border-top:1px solid}
+.app svg{width:5.4cqw}
+aside{display:flex;flex-direction:column;align-items:center;justify-content:space-between;font-size:2.8cqw;font-weight:bold;margin-right:-2.5cqw}
+aside svg{border-top:1px solid;padding-top:1cqw;height:7cqw}
+.star{font-size:5.5cqw}
+footer{height:6cqw;display:grid;place-items:center}
+footer:after{content:"";background:black;width:25cqw;height:1cqw;border-radius:1cqw}
+</style>
+<main></main>
+<script>
+const paths={
+Today:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+Reading:'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15',
+Audio:'M3 15v-3a9 9 0 0 1 18 0v3M3 13h4v8H5q-2 0-2-2zM21 13h-4v8h2q2 0 2-2z',
+Notion:'M3 3l14-1 4 3v16l-15 1-3-4zM3 3l3 3 15-1M6 6v16M10 18V9l7 9V8',
+'T3 Code':'M8 6l-6 6 6 6m8-12 6 6-6 6M14 4l-4 16',
+Agenda:'M5 4h14q2 0 2 2v13q0 2-2 2H5q-2 0-2-2V6q0-2 2-2M3 9h18M8 2v4m8-4v4M7 13h.5m4.5 0h.5m4.5 0h.5M7 17h.5m4.5 0h.5',
+Settings:'M2 7h5m5 0h10M2 17h11m5 0h4M12 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+more:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+down:'M5 9l7 7 7-7',close:'M5 5l14 14M19 5 5 19',plus:'M4 12h16M12 4v16',
+Chrome:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M17 7l-3 7-7 3 3-7z',
+Maps:'M5 9a7 7 0 0 1 14 0q0 5-7 12Q5 14 5 9M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5 22h14',
+back:'M2 12a9 9 0 1 1 3 7M2 6v6h6',page:'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h4',
+Todoist:'M3 12l6 6L21 5'}
+function icon(k){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'}
+const catalog=['Today','Reading','Audio','Notion','T3 Code','Agenda','Todoist']
+const clock='<svg class="clock" viewBox="-50 -50 100 100" stroke="black"><circle r="48" fill="white" stroke-width="2"/>'+Array.from({length:60},(_,i)=>'<path transform="rotate('+i*6+')" stroke-width="'+(i%5?1:2.6)+'" d="M0 -44v'+(i%5?3:8)+'"/>').join('')+'<path fill="none" stroke-width="4" d="M3 -26L0 0l35 -4"/><circle r="3"/></svg>'
+const events=['Lunch with Sam','Return library books','Dinner at home','Flight check-in']
+function event(i){return '<div class="event"><b>'+['1:30 PM','3:00 PM','6:00 PM','8:45 PM'][i]+'</b>'+events[i]+'</div>'}
+function btn(id,label,html){return '<button data-id="'+id+'" title="'+label+'" aria-label="'+label+'">'+html+'</button>'}
+function build(second){
+ const art=document.createElement('article')
+ document.querySelector('main').append(art)
+ art.innerHTML=(second?'<h2>Index</h2><p>Tap the widget name to jump to another.</p>':'<h2>Bookmarks</h2><p>Tap an icon to switch. The grid opens all.</p>')+
+ '<div class="screen"><header>12:14<svg style="width:13cqw" viewBox="0 0 48 20"><path d="M1 6Q10 -1 19 6M4 9Q10 4 16 9M7 12Q10 9 13 12" stroke="black" fill="none" stroke-width="2.3"/><circle cx="10" cy="15" r="1.5"/><rect x="25" y="5" width="19" height="10" rx="2" stroke="black" fill="white"/><path d="M27 7h13v6H27zM45 8h2v4h-2z"/></svg></header><section></section><div class="lower"><div class="apps">'+['Calendar','Chrome','Maps'].map(k=>'<div class="app">'+icon(k==='Calendar'?'Agenda':k)+k+'</div>').join('')+'</div><aside>'+[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'].map(c=>'<span>'+c+'</span>').join('')+icon('back')+'<div class="center star">★</div></aside></div><footer></footer></div>'
+ const deck=art.querySelector('section')
+ let active='Today', slots=catalog.slice(0,6), mode='', playing=false, pos=18, detail='',calendar=true
+ function content(){
+ if(detail)return '<b class="title">'+detail+'</b>'+btn('return','Back','← Back to '+active)
+ if(active==='Today')return (second?'<div class="spread">'+clock+'<div><b class="big">Sunday</b><br><span style="font-size:5.8cqw">December 27</span></div></div>':'<div class="spread"><span class="time">12:14</span><div class="date"><b>Sunday</b><br>December 27</div></div><div class="days">'+[...'SMTWTFS'].map((d,i)=>'<span>'+d+'<b class="'+(i?'':'on')+'">'+[27,28,29,30,31,1,2][i]+'</b></span>').join('')+'</div>')+(calendar?event(0):btn('calendar','Allow calendar','Allow calendar'))
+ if(active==='Agenda')return calendar?[0,1,2,3].map(event).join(''):btn('calendar','Allow calendar','Allow calendar')
+ if(active==='Reading')return '<div class="book"><div class="cover"><span>THE<br>WAVES</span></div><div><b class="title">The Waves</b><br>Virginia Woolf<br><br>Kindle · 63%</div></div>'+btn('openThe Waves','Resume reading','Resume reading →')
+ if(active==='Audio')return '<div><b class="title">The Wild Robot</b><br>Peter Brown · Chapter 6</div><progress max="60" value="'+pos+'"></progress><div class="spread"><small>0:'+String(pos).padStart(2,'0')+'</small><small>1:00</small></div><div class="controls">'+btn('prev','Back 15 seconds','−15')+btn('play',playing?'Pause':'Play','<span class="center play">'+(playing?'Ⅱ':'▶')+'</span>')+btn('next','Forward 15 seconds','+15')+'</div>'
+ const code=active==='T3 Code',todo=active==='Todoist'
+ const rows=code?['Refine widget sizing','Review sync changes','Test offline startup','Fix import paths','Update release notes']:todo?events:['Reading notes','Weekly plan','Travel checklist','Book club','Project ideas','Archive']
+ return '<div class="spread"><b class="pick row">'+icon(active)+(code?'Slate Launcher':todo?'Today':'Favorites')+'</b>'+btn('openNew '+(code?'thread':todo?'task':'page'),'Create',icon('plus'))+'</div><div class="list">'+rows.map((r,i)=>btn('open'+r,r,(code?['◉','○','✓','✓','✓'][i]:todo?'□':icon('page'))+r+(code?'<small>'+['Running','Review','1h','2h','3h'][i]+'</small>':''))).join('')+'</div>'
+ }
+ function render(){
+ const settings=btn('Settings','Settings',icon('Settings'))
+ if(mode){
+ let items=mode==='Settings'?btn('Manage widgets','Manage widgets',icon('more')+'Manage widgets')+btn('calendar','Calendar access',icon('Agenda')+'Calendar '+(calendar?'on':'off')):(mode==='Widgets'?slots:catalog).map(k=>btn('item'+k,k,icon(k)+k+'<strong>'+(mode==='Widgets'?(k===active?'✓':''):slots.includes(k)?'✓':'+')+'</strong>')).join('')
+ deck.innerHTML='<nav><b>'+mode+'</b>'+(mode==='Widgets'?settings:'')+btn('close','Close',icon('close'))+'</nav><div class="menu">'+items+'</div>'
+ return
+ }
+ const many=slots.length>4
+ let direct=many?slots.slice(0,4):slots
+ if(!direct.includes(active))direct[3]=active
+ const bar=slots.length===1?'<b>'+active+'</b>':second?btn('Widgets','Switch widget','<span class="pick row">'+active+icon('down')+'</span>'):'<div class="dock">'+direct.map(k=>btn('item'+k,k,'<span class="center '+(active===k?'on':'')+'">'+icon(k)+'</span>')).join('')+(many?btn('Widgets','All widgets',icon('more')):'')+'</div>'
+ const nav='<nav>'+bar+settings+'</nav>'
+ deck.innerHTML=(second?nav:'')+'<div class="host">'+content()+'</div>'+(!second?nav:'')
+ }
+ deck.onclick=e=>{
+ const id=e.target.closest('button')?.dataset.id
+ if(!id)return
+ detail=''
+ if(id.startsWith('item')){
+ const k=id.slice(4)
+ if(mode==='Manage widgets'){
+ if(!slots.includes(k))slots.push(k)
+ else if(slots.length>1)slots=slots.filter(s=>s!==k)
+ if(!slots.includes(active))active=slots[0]
+ }else{active=k;mode=''}
+ }else if(id.startsWith('open'))detail=id.slice(4)
+ else if(id==='calendar')calendar=!calendar
+ else if(id==='play')playing=!playing
+ else if(id==='prev'||id==='next')pos=Math.max(0,Math.min(60,pos+(id==='prev'?-15:15)))
+ else mode=['return','close'].includes(id)?'':id
+ render()
+ }
+ render()
+}
+build(false);build(true)
+</script></html>

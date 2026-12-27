@@ -52,6 +52,7 @@ import com.slatelauncher.ui.components.ModalSheetOverlay
 import com.slatelauncher.ui.components.ThumbRail
 import com.slatelauncher.ui.components.ThumbZone
 import com.slatelauncher.ui.components.WidgetDeck
+import com.slatelauncher.ui.components.WidgetRail
 import com.slatelauncher.ui.theme.SlateTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -77,9 +78,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var rootContainer: FrameLayout
     private lateinit var slateLayout: SlateLayout
     private lateinit var widgetDeckView: ComposeView
+    private lateinit var widgetRailView: ComposeView
+    private lateinit var sectionDividerView: View
     private lateinit var thumbZoneView: ComposeView
     private lateinit var thumbRailView: ComposeView
-    private lateinit var railDividerView: View
     private lateinit var modalOverlayView: ComposeView
     private lateinit var flashOverlayView: View
 
@@ -263,7 +265,8 @@ class MainActivity : ComponentActivity() {
         val slot = WidgetSlot.AppWidget(
             appWidgetId = pending.appWidgetId,
             label = pending.widget.shortTabLabel,
-            renderMode = WidgetRenderMode.ORIGINAL
+            renderMode = WidgetRenderMode.ORIGINAL,
+            providerPackage = pending.widget.providerInfo.provider.packageName
         )
         val newIndex = settingsFlow.value.widgetSlots.size
         lifecycleScope.launch {
@@ -319,19 +322,22 @@ class MainActivity : ComponentActivity() {
         }
 
         widgetDeckView = ComposeView(this)
+        widgetRailView = ComposeView(this)
+        sectionDividerView = View(this).apply { setBackgroundColor(AndroidColor.BLACK) }
         thumbZoneView = ComposeView(this)
-        railDividerView = View(this).apply { setBackgroundColor(AndroidColor.TRANSPARENT) }
         thumbRailView = ComposeView(this)
 
         slateLayout = SlateLayout(
             context = this,
             widgetDeck = widgetDeckView,
+            widgetRail = widgetRailView,
+            sectionDivider = sectionDividerView,
             thumbZone = thumbZoneView,
-            railDivider = railDividerView,
             thumbRail = thumbRailView,
             railWidthPx = dp(44),
-            dividerWidthPx = dp(10),
-            sectionGapPx = dp(14)
+            railGapPx = dp(8),
+            sectionGapPx = dp(12),
+            dividerThicknessPx = dp(1)
         ).apply {
             setBackgroundColor(AndroidColor.WHITE)
             layoutParams = FrameLayout.LayoutParams(
@@ -460,6 +466,21 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onRemoveUnavailableWidget = { removeWidgetSlot(it) },
+                    onOpenWidgetManager = { toggleModal(LauncherModal.ManageWidgets) }
+                )
+            }
+        }
+
+        widgetRailView.setContent {
+            SlateTheme {
+                val settings by settingsFlow.collectAsState()
+                WidgetRail(
+                    slots = settings.widgetSlots,
+                    activeSlotIndex = activeWidgetIndex,
+                    isAudioPlaying = isAudioPlaying,
+                    iconPackPackage = settings.iconPackPackage,
+                    widgetHostController = widgetHostController,
+                    onSelectSlotIndex = { activeWidgetIndex = it },
                     onOpenWidgetManager = { toggleModal(LauncherModal.ManageWidgets) },
                     onOpenSettings = { toggleModal(LauncherModal.Settings) }
                 )
@@ -577,6 +598,10 @@ class MainActivity : ComponentActivity() {
                         },
                         onCycleWidgetRenderMode = { appWidgetId ->
                             lifecycleScope.launch { launcherPrefs.cycleWidgetRenderMode(appWidgetId) }
+                        },
+                        onSelectWidgetSlot = { idx ->
+                            activeWidgetIndex = idx
+                            closeModal()
                         },
                         onToggleInstalledOnly = { v -> lifecycleScope.launch { launcherPrefs.setInstalledOnlyRail(v) } },
                         onToggleLeftHanded = { v -> lifecycleScope.launch { launcherPrefs.setLeftHanded(v) } },
@@ -706,19 +731,22 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * Exact-measurement root ViewGroup hosting the separate e-ink ComposeViews:
- * - Full-width WidgetDeck at top (~31% of usable height)
- * - ThumbZone + divider + ThumbRail extending cleanly all the way to the bottom inset
+ * Exact-measurement root ViewGroup hosting the unified "One Rail" Slate layout:
+ * - Upper row: Borderless WidgetDeck canvas beside aligned WidgetRail (⚙ + widget icon circles)
+ * - Clean hairline section rule spanning only the content column
+ * - Lower row: ThumbZone app list beside aligned ThumbRail (A–Z, #, ↺, ★)
  */
 private class SlateLayout(
     context: Context,
     private val widgetDeck: View,
+    private val widgetRail: View,
+    private val sectionDivider: View,
     private val thumbZone: View,
-    private val railDivider: View,
     private val thumbRail: View,
     private val railWidthPx: Int,
-    private val dividerWidthPx: Int,
-    private val sectionGapPx: Int
+    private val railGapPx: Int,
+    private val sectionGapPx: Int,
+    private val dividerThicknessPx: Int
 ) : ViewGroup(context) {
     var leftHanded: Boolean = false
         set(value) {
@@ -730,8 +758,9 @@ private class SlateLayout(
 
     init {
         addView(widgetDeck)
+        addView(widgetRail)
+        addView(sectionDivider)
         addView(thumbZone)
-        addView(railDivider)
         addView(thumbRail)
     }
 
@@ -743,22 +772,27 @@ private class SlateLayout(
 
         val gapH = sectionGapPx.coerceAtMost(innerH)
         val availableH = (innerH - gapH).coerceAtLeast(0)
-        val deckH = (availableH * 0.31f).toInt()
+        val deckH = (availableH * 0.34f).toInt()
         val lowerH = (availableH - deckH).coerceAtLeast(0)
+
         val railW = railWidthPx.coerceAtMost(innerW)
-        val divW = dividerWidthPx.coerceAtMost((innerW - railW).coerceAtLeast(0))
-        val zoneW = (innerW - railW - divW).coerceAtLeast(0)
+        val gapW = railGapPx.coerceAtMost((innerW - railW).coerceAtLeast(0))
+        val contentW = (innerW - railW - gapW).coerceAtLeast(0)
 
         widgetDeck.measure(
-            MeasureSpec.makeMeasureSpec(innerW, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(contentW, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(deckH, MeasureSpec.EXACTLY)
         )
-        thumbZone.measure(
-            MeasureSpec.makeMeasureSpec(zoneW, MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec(lowerH, MeasureSpec.EXACTLY)
+        widgetRail.measure(
+            MeasureSpec.makeMeasureSpec(railW, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(deckH, MeasureSpec.EXACTLY)
         )
-        railDivider.measure(
-            MeasureSpec.makeMeasureSpec(divW, MeasureSpec.EXACTLY),
+        sectionDivider.measure(
+            MeasureSpec.makeMeasureSpec((contentW - (14 * resources.displayMetrics.density).toInt()).coerceAtLeast(0), MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(dividerThicknessPx.coerceAtLeast(1), MeasureSpec.EXACTLY)
+        )
+        thumbZone.measure(
+            MeasureSpec.makeMeasureSpec(contentW, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(lowerH, MeasureSpec.EXACTLY)
         )
         thumbRail.measure(
@@ -777,23 +811,41 @@ private class SlateLayout(
         val deckH = widgetDeck.measuredHeight
         val lowerH = thumbZone.measuredHeight
         val deckBottom = top + deckH
+        val dividerTop = deckBottom + (sectionGapPx / 2)
         val lowerTop = deckBottom + sectionGapPx
         val lowerBottom = lowerTop + lowerH
-
-        widgetDeck.layout(left, top, left + innerW, deckBottom)
+        val insetStart = (14 * resources.displayMetrics.density).toInt()
 
         if (leftHanded) {
             val railRight = left + thumbRail.measuredWidth
-            val divRight = railRight + railDivider.measuredWidth
+            val contentLeft = railRight + railGapPx
+            val contentRight = left + innerW
+
+            widgetRail.layout(left, top, railRight, deckBottom)
+            widgetDeck.layout(contentLeft, top, contentRight, deckBottom)
+            sectionDivider.layout(
+                contentLeft + insetStart,
+                dividerTop,
+                contentLeft + insetStart + sectionDivider.measuredWidth,
+                dividerTop + sectionDivider.measuredHeight
+            )
             thumbRail.layout(left, lowerTop, railRight, lowerBottom)
-            railDivider.layout(railRight, lowerTop, divRight, lowerBottom)
-            thumbZone.layout(divRight, lowerTop, left + innerW, lowerBottom)
+            thumbZone.layout(contentLeft, lowerTop, contentRight, lowerBottom)
         } else {
-            val zoneRight = left + thumbZone.measuredWidth
-            val divRight = zoneRight + railDivider.measuredWidth
-            thumbZone.layout(left, lowerTop, zoneRight, lowerBottom)
-            railDivider.layout(zoneRight, lowerTop, divRight, lowerBottom)
-            thumbRail.layout(divRight, lowerTop, left + innerW, lowerBottom)
+            val contentRight = left + thumbZone.measuredWidth
+            val railLeft = contentRight + railGapPx
+            val railRight = left + innerW
+
+            widgetDeck.layout(left, top, contentRight, deckBottom)
+            widgetRail.layout(railLeft, top, railRight, deckBottom)
+            sectionDivider.layout(
+                left + insetStart,
+                dividerTop,
+                left + insetStart + sectionDivider.measuredWidth,
+                dividerTop + sectionDivider.measuredHeight
+            )
+            thumbZone.layout(left, lowerTop, contentRight, lowerBottom)
+            thumbRail.layout(railLeft, lowerTop, railRight, lowerBottom)
         }
     }
 }

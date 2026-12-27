@@ -10,63 +10,13 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 /**
- * Lightweight inline 24x24 vector icons so Slate Launcher doesn't pull in material-icons-extended.
+ * Lightweight inline 24x24 vector icons so Slate Launcher stays tiny (~2.2 MB release)
+ * with zero dependency on material-icons-extended.
  */
 object SlateIcons {
-    val ChevronLeft: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "ChevronLeft",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f
-        ).apply {
-            path(
-                stroke = SolidColor(Color.Black),
-                strokeLineWidth = 2.2f,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round
-            ) {
-                moveTo(15f, 6f)
-                lineTo(9f, 12f)
-                lineTo(15f, 18f)
-            }
-        }.build()
-    }
-
-    val ChevronRight: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "ChevronRight",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f
-        ).apply {
-            path(
-                stroke = SolidColor(Color.Black),
-                strokeLineWidth = 2.2f,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round
-            ) {
-                moveTo(9f, 6f)
-                lineTo(15f, 12f)
-                lineTo(9f, 18f)
-            }
-        }.build()
-    }
-
     val Star: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "Star",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f
-        ).apply {
-            path(
-                fill = SolidColor(Color.Black),
-                pathFillType = PathFillType.NonZero
-            ) {
+        ImageVector.Builder("Star", 24.dp, 24.dp, 24f, 24f).apply {
+            path(fill = SolidColor(Color.Black), pathFillType = PathFillType.NonZero) {
                 moveTo(12f, 2.5f)
                 lineTo(14.9f, 8.38f)
                 lineTo(21.4f, 9.32f)
@@ -83,13 +33,7 @@ object SlateIcons {
     }
 
     val Replay: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "Replay",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f
-        ).apply {
+        ImageVector.Builder("Replay", 24.dp, 24.dp, 24f, 24f).apply {
             path(
                 stroke = SolidColor(Color.Black),
                 strokeLineWidth = 2.1f,
@@ -113,18 +57,8 @@ object SlateIcons {
     }
 
     val Settings: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "Settings",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f
-        ).apply {
-            // Outer gear ring (standard 24dp Material Outlined Settings path)
-            path(
-                fill = SolidColor(Color.Black),
-                pathFillType = PathFillType.EvenOdd
-            ) {
+        ImageVector.Builder("Settings", 24.dp, 24.dp, 24f, 24f).apply {
+            path(fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd) {
                 moveTo(19.14f, 12.94f)
                 curveTo(19.18f, 12.64f, 19.2f, 12.33f, 19.2f, 12f)
                 curveTo(19.2f, 11.68f, 19.18f, 11.36f, 19.13f, 11.06f)
@@ -171,6 +105,121 @@ object SlateIcons {
                 curveTo(13.98f, 8.4f, 15.6f, 10.02f, 15.6f, 12f)
                 curveTo(15.6f, 13.98f, 13.98f, 15.6f, 12f, 15.6f)
                 close()
+            }
+        }.build()
+    }
+
+    val Clock: ImageVector by lazy {
+        ImageVector.Builder("Clock", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 2f) {
+                moveTo(12f, 3f)
+                arcTo(9f, 9f, 0f, isMoreThanHalf = true, isPositiveArc = true, 11.99f, 3f)
+                close()
+            }
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(12f, 7.2f)
+                lineTo(12f, 12f)
+                lineTo(15.5f, 14f)
+            }
+        }.build()
+    }
+
+    val Book: ImageVector by lazy {
+        ImageVector.Builder("Book", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.9f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(2.5f, 5.5f)
+                curveTo(5f, 4.5f, 9.5f, 4.5f, 12f, 6.5f)
+                curveTo(14.5f, 4.5f, 19f, 4.5f, 21.5f, 5.5f)
+                verticalLineTo(18.5f)
+                curveTo(19f, 17.5f, 14.5f, 17.5f, 12f, 19.5f)
+                curveTo(9.5f, 17.5f, 5f, 17.5f, 2.5f, 18.5f)
+                close()
+                moveTo(12f, 6.5f)
+                verticalLineTo(19.5f)
+            }
+        }.build()
+    }
+
+    val Headphones: ImageVector by lazy {
+        ImageVector.Builder("Headphones", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(4f, 14f)
+                verticalLineTo(12f)
+                arcTo(8f, 8f, 0f, isMoreThanHalf = false, isPositiveArc = true, 20f, 12f)
+                verticalLineTo(14f)
+                moveTo(4f, 14f)
+                horizontalLineTo(6.5f)
+                verticalLineTo(19.5f)
+                horizontalLineTo(4f)
+                close()
+                moveTo(17.5f, 14f)
+                horizontalLineTo(20f)
+                verticalLineTo(19.5f)
+                horizontalLineTo(17.5f)
+                close()
+            }
+        }.build()
+    }
+
+    val Checklist: ImageVector by lazy {
+        ImageVector.Builder("Checklist", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(4f, 7f)
+                lineTo(6f, 9f)
+                lineTo(9.5f, 5.5f)
+                moveTo(12.5f, 7.5f)
+                horizontalLineTo(20f)
+                moveTo(4f, 16f)
+                lineTo(6f, 18f)
+                lineTo(9.5f, 14.5f)
+                moveTo(12.5f, 16.5f)
+                horizontalLineTo(20f)
+            }
+        }.build()
+    }
+
+    val MoreHoriz: ImageVector by lazy {
+        ImageVector.Builder("MoreHoriz", 24.dp, 24.dp, 24f, 24f).apply {
+            path(fill = SolidColor(Color.Black)) {
+                moveTo(6f, 12f); arcTo(1.8f, 1.8f, 0f, true, true, 5.99f, 12f); close()
+                moveTo(12f, 12f); arcTo(1.8f, 1.8f, 0f, true, true, 11.99f, 12f); close()
+                moveTo(18f, 12f); arcTo(1.8f, 1.8f, 0f, true, true, 17.99f, 12f); close()
+            }
+        }.build()
+    }
+
+    val WidgetGrid: ImageVector by lazy {
+        ImageVector.Builder("WidgetGrid", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.9f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(4f, 4f); horizontalLineTo(10f); verticalLineTo(10f); horizontalLineTo(4f); close()
+                moveTo(14f, 4f); horizontalLineTo(20f); verticalLineTo(10f); horizontalLineTo(14f); close()
+                moveTo(4f, 14f); horizontalLineTo(10f); verticalLineTo(20f); horizontalLineTo(4f); close()
+                moveTo(14f, 14f); horizontalLineTo(20f); verticalLineTo(20f); horizontalLineTo(14f); close()
             }
         }.build()
     }

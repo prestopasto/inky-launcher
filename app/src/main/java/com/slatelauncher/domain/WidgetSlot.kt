@@ -41,7 +41,8 @@ sealed interface WidgetSlot {
     data class AppWidget(
         val appWidgetId: Int,
         override val label: String,
-        val renderMode: WidgetRenderMode = WidgetRenderMode.ORIGINAL
+        val renderMode: WidgetRenderMode = WidgetRenderMode.ORIGINAL,
+        val providerPackage: String = ""
     ) : WidgetSlot {
         override val slotId: String get() = "appwidget:$appWidgetId"
     }
@@ -64,7 +65,12 @@ object WidgetStackCodec {
                 is WidgetSlot.BuiltIn -> "B|${slot.kind.id}"
                 is WidgetSlot.AppWidget -> {
                     val safeLabel = slot.label.replace("|", " ").replace("\n", " ").trim().ifEmpty { "Widget" }
-                    "A|${slot.appWidgetId}|${slot.renderMode.id}|$safeLabel"
+                    val safePkg = slot.providerPackage.replace("|", "").replace("\n", "").trim()
+                    if (safePkg.isEmpty()) {
+                        "A|${slot.appWidgetId}|${slot.renderMode.id}|$safeLabel"
+                    } else {
+                        "A|${slot.appWidgetId}|${slot.renderMode.id}|$safeLabel|$safePkg"
+                    }
                 }
             }
         }
@@ -73,7 +79,7 @@ object WidgetStackCodec {
         if (raw == null) return defaultSlots()
         if (raw.isBlank()) return emptyList()
         return raw.split("\n").mapNotNull { line ->
-            val parts = line.split("|", limit = 4)
+            val parts = line.split("|", limit = 5)
             when (parts.firstOrNull()) {
                 "B" -> {
                     val kind = parts.getOrNull(1)?.let(BuiltInWidgetKind::fromId) ?: return@mapNotNull null
@@ -83,7 +89,8 @@ object WidgetStackCodec {
                     val id = parts.getOrNull(1)?.toIntOrNull() ?: return@mapNotNull null
                     val mode = parts.getOrNull(2)?.let(WidgetRenderMode::fromId) ?: WidgetRenderMode.ORIGINAL
                     val label = parts.getOrNull(3)?.takeIf { it.isNotBlank() } ?: "Widget"
-                    WidgetSlot.AppWidget(appWidgetId = id, label = label, renderMode = mode)
+                    val pkg = parts.getOrNull(4)?.trim().orEmpty()
+                    WidgetSlot.AppWidget(appWidgetId = id, label = label, renderMode = mode, providerPackage = pkg)
                 }
                 else -> null
             }

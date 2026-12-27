@@ -50,6 +50,21 @@ object AppIconCache {
         ColorFilter.colorMatrix(sat)
     }
 
+    /** Inverted high-contrast monochrome filter for rendering dark icons inside a black circle. */
+    val invertedMonochromeFilter: ColorFilter = run {
+        val sat = ColorMatrix().apply { setToSaturation(0f) }
+        val inv = ColorMatrix(
+            floatArrayOf(
+                -1f, 0f, 0f, 0f, 255f,
+                0f, -1f, 0f, 0f, 255f,
+                0f, 0f, -1f, 0f, 255f,
+                0f, 0f, 0f, 1f, 0f
+            )
+        )
+        sat.timesAssign(inv)
+        ColorFilter.colorMatrix(sat)
+    }
+
     private fun cacheKey(entry: AppEntry, iconPackPackage: String?): String =
         "${iconPackPackage ?: "system"}:${entry.componentKey}"
 
@@ -91,6 +106,56 @@ object AppIconCache {
             }.getOrNull()
         }
     }
+    suspend fun loadForPackage(
+        context: Context,
+        packageName: String,
+        iconPackPackage: String?,
+        sizePx: Int = 72
+    ): LoadedAppIcon? {
+        if (packageName.isBlank()) return null
+        val key = "${iconPackPackage ?: "system"}:pkg:$packageName"
+        cache[key]?.let { return it }
+
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val packDrawable: Drawable? = IconPackManager
+                    .getLoadedPack(context, iconPackPackage)
+                    ?.loadDrawableForPackage(packageName)
+
+                val fromPack = packDrawable != null
+                val drawable: Drawable = packDrawable
+                    ?: context.packageManager.getApplicationIcon(packageName)
+
+                val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bitmap)
+                drawable.setBounds(0, 0, sizePx, sizePx)
+                drawable.draw(canvas)
+
+                LoadedAppIcon(
+                    bitmap = bitmap.asImageBitmap(),
+                    fromIconPack = fromPack
+                ).also { cache[key] = it }
+            }.getOrNull()
+        }
+    }
+
+    fun peekPackage(packageName: String, iconPackPackage: String?): LoadedAppIcon? =
+        cache["${iconPackPackage ?: "system"}:pkg:$packageName"]
+}
+
+@Composable
+fun rememberPackageIcon(packageName: String?, iconPackPackage: String?): LoadedAppIcon? {
+    if (packageName.isNullOrBlank()) return null
+    val context = LocalContext.current
+    var icon by remember(packageName, iconPackPackage) {
+        mutableStateOf(AppIconCache.peekPackage(packageName, iconPackPackage))
+    }
+    LaunchedEffect(packageName, iconPackPackage) {
+        if (icon == null) {
+            icon = AppIconCache.loadForPackage(context, packageName, iconPackPackage)
+        }
+    }
+    return icon
 }
 
 @Composable
